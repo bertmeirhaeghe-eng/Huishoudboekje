@@ -450,6 +450,32 @@ revoke execute on function public.join_household(text, text) from public, anon;
 grant execute on function public.create_household(text, text) to authenticated;
 grant execute on function public.join_household(text, text) to authenticated;
 
+-- ───────────── Spaardoelen ─────────────
+-- Waarvoor spaar je (bv. vakantie), hoeveel heb je nodig en hoeveel staat er al opzij.
+-- Het opzijgezette geld is een eigen teller en telt niet mee als uitgave.
+
+create table if not exists public.savings_goals (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households(id) on delete cascade,
+  book text not null default 'gezin' check (book in ('gezin', 'zaak')),
+  name text not null check (char_length(name) between 1 and 60),
+  emoji text not null default '🎯' check (char_length(emoji) <= 16),
+  target_cents bigint not null check (target_cents > 0 and target_cents < 100000000),
+  saved_cents bigint not null default 0 check (saved_cents >= 0 and saved_cents < 100000000),
+  deadline date,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists savings_goals_household on public.savings_goals (household_id);
+
+alter table public.savings_goals enable row level security;
+
+drop policy if exists "spaardoelen" on public.savings_goals;
+create policy "spaardoelen" on public.savings_goals
+  for all to authenticated using (public.can_see(household_id, book)) with check (public.can_see(household_id, book));
+
 -- ───────────── Live bijwerken ─────────────
 
 do $$
@@ -461,4 +487,5 @@ begin
   begin alter publication supabase_realtime add table public.recipes; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.menu_days; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.chores; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.savings_goals; exception when duplicate_object then null; end;
 end $$;

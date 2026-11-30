@@ -19,6 +19,7 @@ import BankImport from './components/BankImport.jsx';
 import Cleanup from './components/Cleanup.jsx';
 import Board from './components/Board.jsx';
 import Insights from './components/Insights.jsx';
+import Goals from './components/Goals.jsx';
 import { useHome } from './lib/useHome.js';
 import { accountBalance, budgetMonth, inPeriod } from './lib/stats.js';
 import { getEarlyDays, setEarlyDays as saveEarlyDays } from './lib/prefs.js';
@@ -79,6 +80,7 @@ function Boekje({ household, onHouseholdChange }) {
   const [budgets, setBudgets] = useState([]);
   const [balances, setBalances] = useState([]); // echte rekeningstand per boekje
   const [sinceEntries, setSinceEntries] = useState([]); // boekingen vanaf die stand tot vandaag
+  const [goals, setGoals] = useState([]); // spaardoelen
   const [error, setError] = useState('');
   const [party, setParty] = useState(null);
   const [draft, setDraft] = useState(null); // voorinvulling vanuit spraak
@@ -121,12 +123,22 @@ function Boekje({ household, onHouseholdChange }) {
   }, [household.id, months]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Spaardoelen apart: een fout hier blokkeert het overzicht nooit.
+  const loadGoals = useCallback(async () => {
+    try { setGoals(await store.listGoals(household.id)); } catch { /* zonder spaardoelen werkt alles verder */ }
+  }, [household.id]);
+  useEffect(() => { loadGoals(); }, [loadGoals]);
+  useEffect(() => store.subscribe(household.id, loadGoals, ['savings_goals']), [household.id, loadGoals]);
+  const bookGoals = useMemo(() => goals.filter((g) => (g.book || 'gezin') === book), [goals, book]);
+  async function saveGoal(goal) { await store.saveGoal(goal); await loadGoals(); }
+  async function deleteGoal(id) { await store.deleteGoal(id, household.id); await loadGoals(); }
   useEffect(() => store.subscribe(household.id, load), [household.id, load]);
   useEffect(() => {
-    const onVisible = () => document.visibilityState === 'visible' && load();
+    const onVisible = () => { if (document.visibilityState === 'visible') { load(); loadGoals(); } };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load]);
+  }, [load, loadGoals]);
 
   const bookEntries = useMemo(() => entries.filter((e) => e.book === book), [entries, book]);
   const monthEntries = useMemo(() => bookEntries.filter((e) => budgetMonth(e, earlyDays) === month), [bookEntries, month, earlyDays]);
@@ -200,6 +212,8 @@ function Boekje({ household, onHouseholdChange }) {
     content = <Chart {...common} period={period} setPeriod={setPeriod} entries={bookEntries} months={months} earlyDays={earlyDays} />;
   } else if (screen === 'inzichten') {
     content = <Insights refresh={entries} {...common} isOwner={isOwner} setBook={setBook} earlyDays={earlyDays} budgets={bookBudgets} onBack={() => go('overzicht')} onOpenKitchen={() => { setKitchenTab('menu'); setOpenRecipe(null); go('keuken'); }} />;
+  } else if (screen === 'spaardoelen') {
+    content = <Goals household={household} book={book} goals={bookGoals} onSave={saveGoal} onDelete={deleteGoal} onBack={() => go('overzicht')} toast={toast} />;
   } else if (screen === 'meer') {
     content = <Settings household={household} entries={entries} onChange={onHouseholdChange} onOpenTax={() => go('privezaak')} onOpenImport={() => go('import')} onOpenCleanup={() => go('dubbels')} onOpenBoard={() => go('bord')} earlyDays={earlyDays} setEarlyDays={setEarlyDays} />;
   } else if (screen === 'import') {
@@ -242,6 +256,8 @@ function Boekje({ household, onHouseholdChange }) {
         onOpenChart={() => go('grafiek')}
         onOpenBudgets={() => go('budgetten')}
         onOpenInsights={() => go('inzichten')}
+        goals={bookGoals}
+        onOpenGoals={() => go('spaardoelen')}
         today={{ meal: mealFor(home.menu, todayISO(), 'avond'), shopping: home.shopping.filter((x) => !x.done).length, low: home.pantry.filter((p) => p.status !== 'ok').length }}
         onOpenList={() => { setListTab('boodschappen'); go('lijst'); }}
         onOpenMenu={() => { setKitchenTab('menu'); setOpenRecipe(null); go('keuken'); }}
@@ -321,7 +337,7 @@ class Guard extends Component {
   }
 }
 
-const MONEY = ['overzicht', 'grafiek', 'budgetten', 'toevoegen', 'inzichten'];
+const MONEY = ['overzicht', 'grafiek', 'budgetten', 'toevoegen', 'inzichten', 'spaardoelen'];
 
 function NavBtn({ icon, label, on, onClick, badge, className }) {
   return (

@@ -10,8 +10,9 @@ import { categoriesFor, category } from '../lib/categories.js';
 import { dayLabel, longToday, monthKey, monthLabel, money, parseAmount, todayISO } from '../lib/format.js';
 import { budgetMonth, budgetRows, groupByDate, perMonth, summarize, totalsByCategory } from '../lib/stats.js';
 import { expectedPayments, getHidden, saveHidden } from '../lib/recurring.js';
+import { GoalsTeaser } from './Goals.jsx';
 
-export default function Overview({ household, isOwner, book, setBook, month, setMonth, period = 'maand', setPeriod, entries, chartEntries, months, earlyDays = 0, budgets, account = null, onSaveBalance, onDelete, onChangeCategory, onOpenChart, onOpenBudgets, onOpenInsights, today = {}, onOpenList, onOpenMenu, onOpenTax }) {
+export default function Overview({ household, isOwner, book, setBook, month, setMonth, period = 'maand', setPeriod, entries, chartEntries, months, earlyDays = 0, budgets, account = null, onSaveBalance, onDelete, onChangeCategory, onOpenChart, onOpenBudgets, onOpenInsights, goals, onOpenGoals, today = {}, onOpenList, onOpenMenu, onOpenTax }) {
   const [open, setOpen] = useState(null);
   const [kind, setKind] = useState('uit');
   const [catFilter, setCatFilter] = useState(null);
@@ -140,6 +141,8 @@ export default function Overview({ household, isOwner, book, setBook, month, set
               <Icon name="next" size={18} />
             </button>
           )}
+
+          {onOpenGoals && <GoalsTeaser goals={goals || []} onOpen={onOpenGoals} />}
 
           <button className="card" onClick={onOpenChart} style={{ border: 0, textAlign: 'left' }} aria-label="Grafiek openen">
             <div className="spread" style={{ marginBottom: 8 }}>

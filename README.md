@@ -56,6 +56,13 @@ Zolang `supabase/schema.sql` niet opnieuw is uitgevoerd, bewaart de app die stan
 
 Gaat er elke maand een vaste betaling van de rekening (bv. de afbetaling van het woningkrediet op het einde van de maand), dan toont het overzicht die al vóór de bank ze boekt: in de groene kaart staan **Komt nog** en het **saldo einde maand** (het saldo van deze maand min wat nog komt), en bij de uitgaven staat een stippellijn-blok **Komt nog deze maand**. De app herkent zo'n betaling vanzelf: dezelfde omschrijving, ongeveer om de maand, met (bijna) hetzelfde bedrag. Voor een krediet, lening, huur, verzekering of domiciliëring volstaat één keer. Zodra de bank de betaling boekt, verdwijnt ze uit "Komt nog" en telt ze maar één keer. Tik op een verwachte betaling en kies **Niet meer verwachten** als iets niet meer terugkomt.
 
+### Spaardoelen
+
+Op het overzicht staat het blok **Spaardoelen**. Maak een doel (bv. *Vakantie*, € 1.500, tegen juli) en kies een prentje. Zet je geld opzij, tik dan op het doel en kies een bedrag (€ 10, € 25, € 50, € 100 of zelf typen) en **Erbij**. De balk loopt vol, en met een datum rekent de app uit hoeveel je per maand nog opzij moet zetten. Is het doel bereikt, dan krijg je een feestje en wordt de balk oranje.
+Het spaargeld is een eigen teller: het telt niet mee als uitgave. Het gezinsboekje en het zaakboekje hebben elk hun eigen spaardoelen.
+
+Zolang `supabase/schema.sql` niet opnieuw is uitgevoerd, bewaart de app de spaardoelen alleen op het toestel.
+
 ### Na deze update: database bijwerken
 
 Plak `supabase/schema.sql` opnieuw volledig in Supabase > SQL Editor en klik op Run. Bestaande gegevens blijven staan.
