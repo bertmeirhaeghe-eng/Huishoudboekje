@@ -28,6 +28,8 @@ import { todayISO } from './lib/format.js';
 import { money } from './lib/format.js';
 import { category } from './lib/categories.js';
 import { isChunkError, reloadOnce } from './lib/reload.js';
+import { answerQuestion } from './lib/questions.js';
+import { getHidden } from './lib/recurring.js';
 
 const CHART_MONTHS = 6;
 
@@ -167,6 +169,24 @@ function Boekje({ household, onHouseholdChange }) {
     }
   }
 
+  // Spraak: een vraag beantwoorden ("hoeveel gaf ik deze maand uit aan eten?").
+  function askQuestion(q) {
+    return answerQuestion(q, {
+      store, hid: household.id, today: todayISO(), earlyDays,
+      home: { shopping: home.shopping, pantry: home.pantry, menu: home.menu, chores: home.chores },
+      hidden: getHidden(household.id, q.book),
+    });
+  }
+
+  // Spraak: "open de grafiek", "ga naar de klusjes", of de knop onder een antwoord.
+  function voiceGo(g) {
+    if (g.book && (g.book !== 'zaak' || isOwner)) setBook(g.book);
+    if (g.month) { setMonth(g.month); setPeriod('maand'); }
+    if (g.to === 'lijst' && g.tab) setListTab(g.tab);
+    if (g.to === 'keuken') { setKitchenTab(g.tab || 'menu'); setOpenRecipe(null); setMenuFocus(g.date || null); }
+    go(g.to);
+  }
+
   async function saveEntries(list) {
     for (const entry of list) await store.addEntry({ ...entry, household_id: household.id });
     const last = list[list.length - 1];
@@ -282,6 +302,9 @@ function Boekje({ household, onHouseholdChange }) {
       {screen === 'spraak' && (
         <Voice
           isOwner={isOwner}
+          book={book}
+          onAsk={askQuestion}
+          onGo={voiceGo}
           recipes={home.recipes}
           members={memberNames}
           onHome={saveHome}

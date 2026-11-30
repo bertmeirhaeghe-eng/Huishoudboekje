@@ -46,6 +46,18 @@ Open het adres in **Chrome** op Android, tik op de drie puntjes › **App instal
 
 Met de microfoon kan je zeggen: "melk en eieren op de lijst", "de koffie is op", "vrijdag eten we lasagne", "zaterdag om 10 uur zwemles" of "klusje: lamp vervangen in de gang" (met "zaterdag" erbij is het meteen ingepland).
 
+### Vragen stellen met de stem
+
+Tik op de microfoon en vraag het gewoon. De app antwoordt op het scherm én leest het antwoord voor. Alles wordt op het toestel zelf berekend: geen AI, geen kosten.
+
+- **Uitgaven**: "Hoeveel gaf ik deze maand uit aan eten?", "Hoeveel ging er vorige maand naar de auto?", "Wat heb ik bij Colruyt uitgegeven?", "Hoeveel gaf ik dit jaar uit aan kleren?" (ook: vandaag, gisteren, deze week, vorige week, in oktober). Je krijgt er meteen het bedrag van vorige maand bij.
+- **Budget**: "Hoeveel budget heb ik nog voor boodschappen?", "Hoeveel mag ik nog uitgeven?"
+- **Rekening**: "Hoeveel staat er op de rekening?", "Wat moet er nog betaald worden?"
+- **Overzicht**: "Waar ging het meeste geld naartoe?", "Hoeveel kwam er binnen deze maand?"
+- **Thuis**: "Wat staat er op de lijst?", "Wat is er op?", "Wat eten we morgen?", "Welke klusjes moeten nog gebeuren?"
+- **Op de zaak**: zeg "op de zaak" erbij, bv. "Hoeveel gaf ik op de zaak uit aan IT?"
+- **Een scherm openen**: "Open de budgetten", "Toon de grafiek", "Ga naar de klusjes", "Open de recepten", "Ga naar de zaak".
+
 ### Echte rekeningstand
 
 Op het overzicht staat onder het saldo de knop **Echte rekeningstand ingeven**. Geef in wat er op een bepaalde avond op de rekening stond (ook een dag in het verleden mag). De app toont dan *Nu op de rekening*: die stand plus alles wat je daarna boekt. Importeer je een bankbestand van Crelan, dan neemt de app de stand vanzelf over uit de kolom "saldo na verrichting".
