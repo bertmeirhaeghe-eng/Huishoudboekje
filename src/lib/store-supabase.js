@@ -109,6 +109,25 @@ export function createSupabaseStore(url, anonKey) {
       if (error) { if (missingTable(error)) return saveLocalBalance(row); throw new Error(error.message); }
       return 'db';
     },
+    // Spaardoelen. Bestaat de tabel nog niet (schema.sql nog niet opnieuw uitgevoerd),
+    // dan bewaart de app ze voorlopig op dit toestel.
+    async listGoals(hid) {
+      const { data, error } = await sb.from('savings_goals').select('*').eq('household_id', hid);
+      if (error) { if (noGoalsTable(error)) return localGoals(hid); throw new Error(translate(error.message)); }
+      return data;
+    },
+    async saveGoal(goal) {
+      const row = { ...goal, updated_at: new Date().toISOString() };
+      const { data, error } = goal.id
+        ? await sb.from('savings_goals').update(row).eq('id', goal.id).select().single()
+        : await sb.from('savings_goals').insert(row).select().single();
+      if (error) { if (noGoalsTable(error)) return saveLocalGoal(row); throw new Error(translate(error.message)); }
+      return data;
+    },
+    async deleteGoal(id, hid) {
+      const { error } = await sb.from('savings_goals').delete().eq('id', id);
+      if (error) { if (noGoalsTable(error)) return deleteLocalGoal(id, hid); throw new Error(translate(error.message)); }
+    },
     // Thuis (stap 4): boodschappen, voorraad, recepten, weekmenu.
     async listRows(table, hid) {
       check(table);
@@ -317,6 +336,21 @@ function saveLocalBalance(row) {
     localStorage.setItem(BAL_KEY, JSON.stringify([...all, row]));
   } catch {}
   return 'toestel';
+}
+
+const noGoalsTable = (e) => e.code === '42P01' || e.code === 'PGRST205' || (/savings_goals/.test(e.message || '') && /(exist|schema cache|find)/i.test(e.message || ''));
+const GOALS_KEY = 'boekje-spaardoelen';
+function allLocalGoals() {
+  try { const a = JSON.parse(localStorage.getItem(GOALS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+function localGoals(hid) { return allLocalGoals().filter((g) => g.household_id === hid); }
+function saveLocalGoal(row) {
+  const made = { created_at: new Date().toISOString(), ...row, id: row.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) };
+  try { localStorage.setItem(GOALS_KEY, JSON.stringify([...allLocalGoals().filter((g) => g.id !== made.id), made])); } catch {}
+  return made;
+}
+function deleteLocalGoal(id) {
+  try { localStorage.setItem(GOALS_KEY, JSON.stringify(allLocalGoals().filter((g) => g.id !== id))); } catch {}
 }
 
 const noShopTable = (e) => e.code === '42P01' || e.code === 'PGRST205' || (/shop_settings/.test(e.message || '') && /(exist|schema cache|find)/i.test(e.message || ''));

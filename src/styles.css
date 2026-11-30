@@ -634,3 +634,20 @@ details summary { cursor: pointer; }
 .toast.warn { width: min(400px, calc(100vw - 32px)); }
 .toast .tick.warn { background: var(--orange); font-size: 22px; font-weight: 800; }
 .toast .toast-sub { display: block; font-size: 13px; font-weight: 600; color: #FFD9C2; margin-top: 2px; }
+
+/* Spaardoelen */
+.goal-teaser { border: 0; width: 100%; text-align: left; display: block; }
+.goal-card { border: 0; width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 12px; transition: transform 0.12s ease; }
+.goal-card:active, .goal-teaser:active { transform: scale(0.98); }
+.goal-emoji { width: 48px; height: 48px; border-radius: 14px; background: var(--green-soft); display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
+.zaak-mode .goal-emoji { background: var(--blue-soft); }
+.meter.goal { height: 12px; border-radius: 6px; display: block; }
+.meter.goal > span { border-radius: 6px; background: linear-gradient(90deg, var(--green) 0%, #2FB58C 100%); }
+.meter.goal.big { height: 16px; border-radius: 8px; }
+.meter.goal.done > span { background: linear-gradient(90deg, #E8A317 0%, var(--orange) 100%); }
+.zaak-mode .meter.goal:not(.done) > span { background: var(--blue); }
+.goal-card.done { box-shadow: inset 0 0 0 2px var(--orange-soft); }
+.emoji-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.emoji-pick button { min-height: 48px; border: 2px solid transparent; border-radius: 12px; background: var(--bg); font-size: 24px; }
+.emoji-pick button[aria-pressed='true'] { border-color: var(--green); background: var(--green-soft); }
+.zaak-mode .emoji-pick button[aria-pressed='true'] { border-color: var(--blue); background: var(--blue-soft); }
