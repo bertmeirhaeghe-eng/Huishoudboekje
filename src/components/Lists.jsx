@@ -9,6 +9,7 @@ import { Attribution, BrandChips, ItemSheet, PriceLine, PriceSummary, StoreDot, 
 
 const PantryPhoto = lazy(() => import('./PantryPhoto.jsx'));
 import Chores from './Chores.jsx';
+import Wishes from './Wishes.jsx';
 
 const PLACES = [
   { id: 'kast', name: 'Kast' },
@@ -22,17 +23,18 @@ const STATUS = {
   op: { label: 'Op', next: 'ok' },
 };
 
-export default function Lists({ hid, home, tab, setTab, toast, googleReturn }) {
+export default function Lists({ hid, home, wishes, members, tab, setTab, toast, googleReturn }) {
   const chores = home.chores.filter((c) => !c.done).length;
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
-      <h1>{tab === 'voorraad' ? 'Voorraadkast' : tab === 'klusjes' ? 'Klusjes' : 'Boodschappen'}</h1>
-      <div className="seg" role="group" aria-label="Lijst">
-        <button aria-pressed={tab !== 'voorraad' && tab !== 'klusjes'} onClick={() => setTab('boodschappen')}>Boodschappen{open(home) ? ` (${open(home)})` : ''}</button>
+      <h1>{tab === 'voorraad' ? 'Voorraadkast' : tab === 'klusjes' ? 'Klusjes' : tab === 'wensen' ? 'Wenslijst' : 'Boodschappen'}</h1>
+      <div className="seg seg-tabs" role="group" aria-label="Lijst">
+        <button aria-pressed={!['voorraad', 'klusjes', 'wensen'].includes(tab)} onClick={() => setTab('boodschappen')}>Boodschappen{open(home) ? <span className="seg-n"> ({open(home)})</span> : ''}</button>
         <button aria-pressed={tab === 'voorraad'} onClick={() => setTab('voorraad')}>Voorraad</button>
-        <button aria-pressed={tab === 'klusjes'} onClick={() => setTab('klusjes')}>Klusjes{chores ? ` (${chores})` : ''}</button>
+        <button aria-pressed={tab === 'klusjes'} onClick={() => setTab('klusjes')}>Klusjes{chores ? <span className="seg-n"> ({chores})</span> : ''}</button>
+        <button aria-pressed={tab === 'wensen'} onClick={() => setTab('wensen')}>Wensen</button>
       </div>
-      {tab === 'voorraad' ? <Pantry home={home} toast={toast} /> : tab === 'klusjes' ? <Chores home={home} toast={toast} googleReturn={googleReturn} /> : <Shopping hid={hid} home={home} toast={toast} />}
+      {tab === 'wensen' ? <Wishes wishes={wishes} members={members} toast={toast} /> : tab === 'voorraad' ? <Pantry home={home} toast={toast} /> : tab === 'klusjes' ? <Chores home={home} toast={toast} googleReturn={googleReturn} /> : <Shopping hid={hid} home={home} toast={toast} />}
     </div>
   );
 }
