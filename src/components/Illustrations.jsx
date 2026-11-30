@@ -163,3 +163,18 @@ export function ToolboxIllustration({ width = 170 }) {
     </svg>
   );
 }
+
+export function GiftIllustration({ width = 160 }) {
+  return (
+    <svg className="illu" width={width} viewBox="0 0 200 150" role="img" aria-label="Cadeau">
+      <ellipse cx="100" cy="138" rx="62" ry="7" fill="#16202A" opacity="0.07" />
+      <rect x="46" y="66" width="108" height="66" rx="10" fill="#0B7A5E" />
+      <rect x="40" y="50" width="120" height="24" rx="8" fill="#14966F" />
+      <rect x="92" y="50" width="16" height="82" fill="#FFD166" />
+      <path d="M100 50c-6-14-26-22-30-10-3 9 14 12 30 10zM100 50c6-14 26-22 30-10 3 9-14 12-30 10z" fill="#FFD166" stroke="#E0A800" strokeWidth="3" strokeLinejoin="round" />
+      <g className="float2">
+        <path d="M160 30c0-6 8-8 10-2 2-6 10-4 10 2 0 7-10 12-10 12s-10-5-10-12z" fill="#E06A2C" />
+      </g>
+    </svg>
+  );
+}

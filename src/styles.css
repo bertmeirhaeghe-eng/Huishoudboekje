@@ -668,3 +668,17 @@ details summary { cursor: pointer; }
 .subs-teaser .tile-ico { background: #EEE7FB; color: #6A3DBA; }
 .subs .two-col > * { min-width: 0; }
 .subs .entry > span:last-child { flex-shrink: 0; }
+
+/* Wenslijst */
+.wish-people { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; margin: 0 -2px; scrollbar-width: none; }
+.wish-people::-webkit-scrollbar { display: none; }
+.wish-people .pill { flex: none; }
+.wish-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 800; flex: none; line-height: 1; }
+.wish-count { background: var(--green); color: #fff; border-radius: 10px; min-width: 20px; height: 20px; padding: 0 6px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.pill[aria-pressed='true'] .wish-count { background: var(--green-dark); }
+/* Vier knoppen onder Lijst: op een smalle gsm past alles, het aantal komt dan onder de naam. */
+@media (max-width: 520px) {
+  .seg-tabs { grid-auto-columns: auto; }
+  .seg-tabs button { font-size: 13px; padding: 0 6px; line-height: 1.15; }
+  .seg-tabs .seg-n { display: block; font-size: 12px; }
+}

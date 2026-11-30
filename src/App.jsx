@@ -24,6 +24,7 @@ import Subscriptions from './components/Subscriptions.jsx';
 import { useHome } from './lib/useHome.js';
 import { accountBalance, budgetMonth, inPeriod, summarize } from './lib/stats.js';
 import { alertText, crossedAlerts } from './lib/budgetalert.js';
+import { useWishes } from './lib/useWishes.js';
 import { getEarlyDays, setEarlyDays as saveEarlyDays } from './lib/prefs.js';
 import { addDays, mealFor } from './lib/kitchen.js';
 import { startsOnBoard } from './lib/prefs.js';
@@ -93,6 +94,7 @@ function Boekje({ household, onHouseholdChange }) {
   const [openRecipe, setOpenRecipe] = useState(null);
   const [menuFocus, setMenuFocus] = useState(null);
   const home = useHome(household.id);
+  const wishes = useWishes(household.id);
   const memberNames = useMemo(() => household.members.map((m) => m.display_name).filter(Boolean), [household.members]);
   const toast = useCallback((text) => setParty({ text, id: Date.now() }), []);
 
@@ -245,7 +247,7 @@ function Boekje({ household, onHouseholdChange }) {
   } else if (screen === 'privezaak') {
     content = <TaxHelper onBack={() => go('meer')} onBook={(d) => { setDraft({ type: 'uit', date: todayISO(), ...d }); go('toevoegen'); }} />;
   } else if (screen === 'lijst') {
-    content = <Lists hid={household.id} home={home} members={memberNames} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
+    content = <Lists hid={household.id} home={home} wishes={wishes} members={memberNames} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
   } else if (screen === 'keuken') {
     content = <Kitchen home={home} tab={kitchenTab} setTab={setKitchenTab} toast={toast} openRecipe={openRecipe} setOpenRecipe={setOpenRecipe} focusDate={menuFocus} />;
   } else if (screen === 'agenda') {
