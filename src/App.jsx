@@ -20,6 +20,7 @@ import Cleanup from './components/Cleanup.jsx';
 import Board from './components/Board.jsx';
 import Insights from './components/Insights.jsx';
 import Goals from './components/Goals.jsx';
+import Subscriptions from './components/Subscriptions.jsx';
 import { useHome } from './lib/useHome.js';
 import { accountBalance, budgetMonth, inPeriod, summarize } from './lib/stats.js';
 import { alertText, crossedAlerts } from './lib/budgetalert.js';
@@ -225,6 +226,8 @@ function Boekje({ household, onHouseholdChange }) {
     content = <Insights refresh={entries} {...common} isOwner={isOwner} setBook={setBook} earlyDays={earlyDays} budgets={bookBudgets} onBack={() => go('overzicht')} onOpenKitchen={() => { setKitchenTab('menu'); setOpenRecipe(null); go('keuken'); }} />;
   } else if (screen === 'spaardoelen') {
     content = <Goals household={household} book={book} goals={bookGoals} onSave={saveGoal} onDelete={deleteGoal} onBack={() => go('overzicht')} toast={toast} />;
+  } else if (screen === 'abonnementen') {
+    content = <Subscriptions refresh={entries} household={household} isOwner={isOwner} book={book} setBook={setBook} onBack={() => go('overzicht')} />;
   } else if (screen === 'meer') {
     content = <Settings household={household} entries={entries} onChange={onHouseholdChange} onOpenTax={() => go('privezaak')} onOpenImport={() => go('import')} onOpenCleanup={() => go('dubbels')} onOpenBoard={() => go('bord')} earlyDays={earlyDays} setEarlyDays={setEarlyDays} />;
   } else if (screen === 'import') {
@@ -269,6 +272,7 @@ function Boekje({ household, onHouseholdChange }) {
         onOpenInsights={() => go('inzichten')}
         goals={bookGoals}
         onOpenGoals={() => go('spaardoelen')}
+        onOpenSubscriptions={() => go('abonnementen')}
         today={{ meal: mealFor(home.menu, todayISO(), 'avond'), shopping: home.shopping.filter((x) => !x.done).length, low: home.pantry.filter((p) => p.status !== 'ok').length }}
         onOpenList={() => { setListTab('boodschappen'); go('lijst'); }}
         onOpenMenu={() => { setKitchenTab('menu'); setOpenRecipe(null); go('keuken'); }}
@@ -349,7 +353,7 @@ class Guard extends Component {
   }
 }
 
-const MONEY = ['overzicht', 'grafiek', 'budgetten', 'toevoegen', 'inzichten', 'spaardoelen'];
+const MONEY = ['overzicht', 'grafiek', 'budgetten', 'toevoegen', 'inzichten', 'spaardoelen', 'abonnementen'];
 
 function NavBtn({ icon, label, on, onClick, badge, className }) {
   return (
