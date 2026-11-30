@@ -360,6 +360,10 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; 
 .ing.low > .tiny { color: #B7791F; }
 .ing.listed .ing-ico { background: var(--blue-soft); color: var(--blue); }
 .ing.listed > .tiny { color: var(--blue); }
+.ing-buy { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid currentColor; background: var(--orange-soft); color: var(--orange); font: inherit; cursor: pointer; transition: transform 0.12s ease; }
+.ing.low .ing-buy { background: #FFF1D6; color: #B7791F; }
+.ing-buy:active { transform: scale(0.94); }
+.ing-buy:disabled { opacity: 0.6; }
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
 .photo-pick { display: flex; gap: 12px; align-items: stretch; }
 .photo-pick img, .photo-pick .ph { width: 112px; min-height: 112px; border-radius: 16px; object-fit: cover; flex-shrink: 0; background: linear-gradient(135deg, #FFE7D6, #FFF4EC); color: var(--orange); display: flex; align-items: center; justify-content: center; }
