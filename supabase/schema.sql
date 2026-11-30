@@ -227,6 +227,22 @@ drop policy if exists "gezin weekmenu" on public.menu_days;
 create policy "gezin weekmenu" on public.menu_days
   for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
 
+-- ───────────── Prijzen bij de boodschappen (Prijsprofeet) ─────────────
+-- Per product een gekozen merk (of "huismerk") en een foto die de app vanzelf zoekt.
+alter table public.shopping_items add column if not exists brand text check (brand is null or char_length(brand) <= 60);
+alter table public.shopping_items add column if not exists image_url text check (image_url is null or (char_length(image_url) <= 600 and image_url ~ '^https://'));
+
+-- Welke winkels het gezin volgt voor prijzen en promo's.
+create table if not exists public.shop_settings (
+  household_id uuid primary key references public.households(id) on delete cascade,
+  stores text[] not null default '{}' check (cardinality(stores) <= 20),
+  updated_at timestamptz not null default now()
+);
+alter table public.shop_settings enable row level security;
+drop policy if exists "gezin winkels" on public.shop_settings;
+create policy "gezin winkels" on public.shop_settings
+  for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
+
 -- ───────────── Google Agenda (geheim iCal-adres) ─────────────
 -- Het geheime adres staat alleen hier in de database, nooit in de code van de app.
 -- Niemand kan het uitlezen: de app krijgt enkel de afspraken, via calendar_ics().

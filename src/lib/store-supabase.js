@@ -1,6 +1,6 @@
 // Gedeelde gegevens via Supabase. De beveiliging zit in de database-regels (supabase/schema.sql).
 import { createClient } from '@supabase/supabase-js';
-import { ADVICE_FUNCTION, AI_FUNCTION, BANK_FUNCTION, CHORES_FUNCTION, PANTRY_FUNCTION } from './config.js';
+import { ADVICE_FUNCTION, AI_FUNCTION, BANK_FUNCTION, CHORES_FUNCTION, PANTRY_FUNCTION, PRICES_FUNCTION } from './config.js';
 
 export function createSupabaseStore(url, anonKey) {
   const sb = createClient(url, anonKey, {
@@ -257,6 +257,40 @@ export function createSupabaseStore(url, anonKey) {
       throw e;
     },
 
+    // Welke winkels het gezin volgt voor prijzen. Nog niets gekozen: null.
+    // Mist de tabel nog (schema.sql niet opnieuw uitgevoerd), dan onthoudt dit toestel het.
+    async getShopStores(hid) {
+      const { data, error } = await sb.from('shop_settings').select('stores').eq('household_id', hid).maybeSingle();
+      if (error) { if (noShopTable(error)) return localStores(hid); throw new Error(translate(error.message)); }
+      return data ? data.stores || [] : localStores(hid);
+    },
+    async setShopStores(hid, stores) {
+      saveLocalStores(hid, stores);
+      const { error } = await sb.from('shop_settings').upsert({ household_id: hid, stores, updated_at: new Date().toISOString() });
+      if (error) { if (noShopTable(error)) return 'toestel'; throw new Error(translate(error.message)); }
+      return 'db';
+    },
+
+    // Prijzen en promo's (Supabase-functie "prijzen", via Prijsprofeet). action: status | zoek.
+    // Een fout heeft .code ('niet-ingesteld', 'druk', 'fout') en .reden.
+    async prices(action, body = {}) {
+      const { data, error } = await sb.functions.invoke(PRICES_FUNCTION, { body: { action, ...body } });
+      if (!error) return data;
+      const res = error.context;
+      let code = '';
+      let reden = '';
+      try { const b = await res.json(); code = b.error || ''; reden = b.reden || ''; } catch { /* geen JSON */ }
+      if (!['niet-ingesteld', 'druk', 'fout'].includes(code)) {
+        if (res?.status === 404) { code = 'niet-ingesteld'; reden = 'De functie prijzen is nog niet geplaatst in Supabase.'; }
+        else if (error.name !== 'FunctionsHttpError') { code = 'niet-ingesteld'; reden = reden || 'De functie prijzen is niet bereikbaar.'; }
+        else code = 'fout';
+      }
+      const e = new Error(reden || 'De prijzen konden niet opgehaald worden.');
+      e.code = code;
+      e.reden = reden;
+      throw e;
+    },
+
     // Live: als een gezinslid iets toevoegt, ververst het scherm vanzelf.
     subscribe(hid, fn, tables = ['entries', 'budgets']) {
       // Elke keer een eigen kanaal: Supabase geeft bij dezelfde naam het bestaande (al gestarte) kanaal terug,
@@ -285,6 +319,15 @@ function saveLocalBalance(row) {
   return 'toestel';
 }
 
+const noShopTable = (e) => e.code === '42P01' || e.code === 'PGRST205' || (/shop_settings/.test(e.message || '') && /(exist|schema cache|find)/i.test(e.message || ''));
+const STORES_KEY = 'boekje-winkels';
+function localStores(hid) {
+  try { const all = JSON.parse(localStorage.getItem(STORES_KEY) || '{}'); return Array.isArray(all[hid]) ? all[hid] : null; } catch { return null; }
+}
+function saveLocalStores(hid, stores) {
+  try { const all = JSON.parse(localStorage.getItem(STORES_KEY) || '{}') || {}; all[hid] = stores; localStorage.setItem(STORES_KEY, JSON.stringify(all)); } catch {}
+}
+
 const HOME_TABLES = ['shopping_items', 'pantry_items', 'recipes', 'menu_days', 'chores'];
 function check(table) {
   if (!HOME_TABLES.includes(table)) throw new Error('Onbekende lijst: ' + table);
@@ -306,6 +349,7 @@ function translate(msg) {
   if (/invite code/i.test(m)) return 'Die uitnodigingscode bestaat niet.';
   if (/chores/i.test(m) && /does not exist|Could not find the table|schema cache/i.test(m)) return 'De database mist nog de tabel voor klusjes. Voer schema.sql opnieuw uit in Supabase.';
   if (/chores_photo_check|chores_thumb_check/i.test(m)) return 'Deze foto is te groot. Probeer een andere.';
+  if (/'(brand|image_url)' column/i.test(m)) return 'De database mist nog de kolom voor merken. Voer schema.sql opnieuw uit in Supabase.';
   if (/relation .* does not exist|Could not find the table/i.test(m)) return 'De database mist nog de nieuwe tabellen. Voer schema.sql opnieuw uit in Supabase.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'Geen verbinding. Probeer het zo meteen opnieuw.';
   return m;

@@ -113,6 +113,24 @@ Heb je geen Gemini-sleutel maar wel `ANTHROPIC_API_KEY` (van de voorraadfoto), d
 
 Alleen wie aangemeld is in het huishoudboekje kan de functie gebruiken; de sleutel staat nooit in de app zelf. Het blijft een inschatting, geen fiscaal advies.
 
+### Prijzen en promo's bij de boodschappen (Prijsprofeet)
+
+Op de boodschappenlijst zie je bij elk product wat het vandaag kost in de winkels die je volgt, waar het het voordeligst is en welke promo's er lopen (met tot wanneer). Bovenaan staat in welke winkel de meeste producten het goedkoopst zijn, en je kan de lijst ook "per goedkoopste winkel" sorteren. De app zoekt er vanzelf een foto bij.
+Tik op **€** naast een product om alle winkels te zien en een merk te kiezen: *om het even*, *huismerk* (het goedkoopste huismerk over de winkels heen) of een A-merk. Zet je één product op de lijst, dan vraagt de app meteen of je een bepaald merk wil.
+Welke winkels je volgt, kies je op de lijst zelf of onder **Meer › Winkels voor prijzen**. Dat geldt voor het hele gezin.
+
+De prijzen komen van [Prijsprofeet.be](https://www.prijsprofeet.be/api) (Albert Heijn, Aldi, Bio-Planet, Carrefour, Colruyt, Delhaize, Intermarché, Jumbo, Lidl, Spar). Met de gratis sleutel zie je de **promo's**. De **gewone prijs** in elke winkel komt er vanzelf bij met een Pro-sleutel (€49/maand, 14 dagen gratis te proberen). Prijzen zijn indicatief; de app toont daarom altijd "via Prijsprofeet.be", zoals hun voorwaarden vragen.
+
+Eenmalig instellen (± 5 minuten):
+
+1. Vraag een gratis sleutel aan op [prijsprofeet.be/api](https://www.prijsprofeet.be/api#gratis-key) (enkel je e-mailadres). Je krijgt een sleutel die begint met `pp_live_`.
+2. In Supabase: **Edge Functions › Secrets** › nieuw geheim `PRIJSPROFEET_API_KEY` met die sleutel.
+3. In Supabase: **Edge Functions › Deploy a new function › Via editor**, naam precies `prijzen`, plak de inhoud van `supabase/functions/prijzen/index.ts` en klik op Deploy.
+4. Plak `supabase/schema.sql` opnieuw in **SQL Editor** en klik op Run (voor het merk, de foto en de gevolgde winkels).
+
+Zonder sleutel werkt de functie ook, maar dan met een lagere limiet. Later Pro? Vervang gewoon de sleutel in Supabase; de app merkt het zelf.
+Wat naar Prijsprofeet gaat: enkel de naam (en het merk) van wat op de lijst staat en welke winkels je volgt. De app onthoudt de prijzen één dag op het toestel.
+
 ### Bank automatisch koppelen (elke Belgische bank, gratis via Enable Banking)
 
 Dan hoef je geen CSV-bestanden meer te downloaden: de app haalt je verrichtingen met één tik bij je bank op (KBC, Belfius, BNP Paribas Fortis, ING, Argenta, Crelan, ...). De app kan alleen **lezen**, nooit geld overschrijven. Wat al in het boekje staat (ook van een vroegere CSV-import of wat je zelf insprak) slaat de app over, net zoals bij een bestand. De echte rekeningstand wordt meteen mee bijgewerkt.

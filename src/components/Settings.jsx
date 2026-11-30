@@ -8,6 +8,8 @@ import * as gcal from '../lib/gcal.js';
 import { forgetCalendar } from './Agenda.jsx';
 import { forgetPhotos } from '../lib/photos.js';
 import { setStartsOnBoard, startsOnBoard } from '../lib/prefs.js';
+import { useShopStores } from '../lib/usePrices.js';
+import { StoresPicker, Attribution } from './Prices.jsx';
 import { canPrompt, isApple, isInstalled, onInstallChange, promptInstall } from '../lib/install.js';
 
 export default function Settings({ household, onChange, onOpenTax, onOpenImport, onOpenCleanup, onOpenBoard, earlyDays = 3, setEarlyDays }) {
@@ -65,6 +67,8 @@ export default function Settings({ household, onChange, onOpenTax, onOpenImport,
       )}
 
       <MyName household={household} onChange={onChange} />
+
+      <ShopStores hid={household.id} />
 
       <GoogleCalendar isOwner={isOwner} />
 
@@ -288,6 +292,19 @@ function BoardSettings({ isOwner, onOpen }) {
       )}
       {error && <div className="error">{error}</div>}
       {msg && <span className="small muted">{msg}</span>}
+    </section>
+  );
+}
+
+// Welke winkels het gezin volgt voor prijzen en promo's bij de boodschappen.
+function ShopStores({ hid }) {
+  const [stores, setStores] = useShopStores(hid);
+  return (
+    <section className="card stack" style={{ gap: 10 }}>
+      <h2>Winkels voor prijzen</h2>
+      <span className="small muted">Op de boodschappenlijst zie je bij elk product de prijs en de promo's in deze winkels, en waar het vandaag het voordeligst is.</span>
+      {stores === undefined ? <span className="small muted">Laden…</span> : <StoresPicker stores={stores || []} onChange={setStores} />}
+      <Attribution />
     </section>
   );
 }

@@ -23,3 +23,6 @@ export const ADVICE_FUNCTION = import.meta.env?.VITE_ADVICE_FUNCTION || 'prive-o
 
 // Naam (slug) van de Supabase-functie die met AI categorieën voorstelt en tips geeft bij de inzichten.
 export const AI_FUNCTION = import.meta.env?.VITE_AI_FUNCTION || 'ai-hulp';
+
+// Naam (slug) van de Supabase-functie die prijzen en promo's ophaalt bij Prijsprofeet.
+export const PRICES_FUNCTION = import.meta.env?.VITE_PRICES_FUNCTION || 'prijzen';

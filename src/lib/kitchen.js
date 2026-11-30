@@ -28,7 +28,7 @@ export function nameKeys(name) {
   return (core.length ? core : words).map(wordKey).filter((k) => k.length >= 2);
 }
 
-function keysMatch(a, b) {
+export function keysMatch(a, b) {
   if (a === b) return true;
   if (a.length < 3 || b.length < 3) return false;
   // Samengestelde woorden: "kippenbouillon" past bij "bouillon", "olijfolie" bij "olie".

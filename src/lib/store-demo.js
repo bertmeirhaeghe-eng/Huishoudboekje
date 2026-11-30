@@ -156,6 +156,14 @@ export const demoStore = {
     // In de proefmodus kan je zelf foto's klaarzetten (handig om de ruststand te proberen).
     try { return JSON.parse(localStorage.getItem('boekje-demo-fotos') || '[]'); } catch { return []; }
   },
+  async getShopStores() { const s = db().shopStores; return Array.isArray(s) ? s : null; },
+  async setShopStores(_hid, stores) { const d = db(); d.shopStores = stores; save(d); return 'toestel'; },
+  // Proefmodus: verzonnen voorbeeldprijzen, zodat je ziet hoe het werkt. Echte prijzen kan alleen met Supabase.
+  async prices(action, body = {}) {
+    if (action === 'status') return { ready: true, demo: true, pro: true };
+    const { demoPrices } = await import('./prices-demo.js');
+    return { demo: true, pro: true, results: demoPrices(body.items || [], body.stores || []), failed: [] };
+  },
   subscribe(_hid, fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);

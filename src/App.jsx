@@ -217,7 +217,7 @@ function Boekje({ household, onHouseholdChange }) {
   } else if (screen === 'privezaak') {
     content = <TaxHelper onBack={() => go('meer')} onBook={(d) => { setDraft({ type: 'uit', date: todayISO(), ...d }); go('toevoegen'); }} />;
   } else if (screen === 'lijst') {
-    content = <Lists home={home} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
+    content = <Lists hid={household.id} home={home} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
   } else if (screen === 'keuken') {
     content = <Kitchen home={home} tab={kitchenTab} setTab={setKitchenTab} toast={toast} openRecipe={openRecipe} setOpenRecipe={setOpenRecipe} focusDate={menuFocus} />;
   } else if (screen === 'agenda') {
