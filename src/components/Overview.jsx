@@ -14,7 +14,7 @@ import { BIJNA, budgetAlerts } from '../lib/budgetalert.js';
 import BudgetAlert from './BudgetAlert.jsx';
 import { GoalsTeaser } from './Goals.jsx';
 
-export default function Overview({ household, isOwner, book, setBook, month, setMonth, period = 'maand', setPeriod, entries, chartEntries, months, earlyDays = 0, budgets, account = null, onSaveBalance, onDelete, onChangeCategory, onOpenChart, onOpenBudgets, onOpenInsights, goals, onOpenGoals, today = {}, onOpenList, onOpenMenu, onOpenTax }) {
+export default function Overview({ household, isOwner, book, setBook, month, setMonth, period = 'maand', setPeriod, entries, chartEntries, months, earlyDays = 0, budgets, account = null, onSaveBalance, onDelete, onChangeCategory, onOpenChart, onOpenBudgets, onOpenInsights, goals, onOpenGoals, onOpenSubscriptions, today = {}, onOpenList, onOpenMenu, onOpenTax }) {
   const [open, setOpen] = useState(null);
   const [kind, setKind] = useState('uit');
   const [catFilter, setCatFilter] = useState(null);
@@ -154,6 +154,13 @@ export default function Overview({ household, isOwner, book, setBook, month, set
           )}
 
           {onOpenGoals && <GoalsTeaser goals={goals || []} onOpen={onOpenGoals} />}
+          {onOpenSubscriptions && (
+            <button className="card tile-wide subs-teaser" onClick={onOpenSubscriptions}>
+              <span className="tile-ico"><Icon name="repeat" size={20} /></span>
+              <span className="grow"><b style={{ display: 'block' }}>Abonnementen</b><span className="tiny muted">Wat gaat er elke maand vast af? Vind vergeten abonnementen.</span></span>
+              <Icon name="next" size={18} />
+            </button>
+          )}
 
           <button className="card" onClick={onOpenChart} style={{ border: 0, textAlign: 'left' }} aria-label="Grafiek openen">
             <div className="spread" style={{ marginBottom: 8 }}>
