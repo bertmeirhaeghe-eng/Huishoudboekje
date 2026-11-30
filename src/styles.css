@@ -651,3 +651,9 @@ details summary { cursor: pointer; }
 .emoji-pick button { min-height: 48px; border: 2px solid transparent; border-radius: 12px; background: var(--bg); font-size: 24px; }
 .emoji-pick button[aria-pressed='true'] { border-color: var(--green); background: var(--green-soft); }
 .zaak-mode .emoji-pick button[aria-pressed='true'] { border-color: var(--blue); background: var(--blue-soft); }
+
+/* Klusjes: voor wie? */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; color: #fff; font-weight: 800; line-height: 1; }
+.chore-sub .who { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+.who-filter .pill { padding-left: 8px; }
+.who-filter .pill .muted { font-weight: 600; }

@@ -3,13 +3,26 @@ import Icon from './Icon.jsx';
 import { ToolboxIllustration } from './Illustrations.jsx';
 import { store } from '../lib/store.js';
 import { todayISO } from '../lib/format.js';
-import { agendaState, choreDay, chorePhoto, groupChores, longDay, quickDates } from '../lib/chores.js';
+import { agendaState, choreDay, choreNames, chorePhoto, choresFor, cleanName, groupChores, longDay, nameColor, openCountByName, quickDates } from '../lib/chores.js';
 
 // Een terugkeer van Google mag maar één keer verwerkt worden (de code van Google werkt maar één keer).
 let handledReturn = null;
 
-export default function Chores({ home, toast, googleReturn = null }) {
-  const { chores, act, agenda } = home;
+// Welke naam was gekozen bij "Van wie?" (per toestel, bv. de tablet van de kinderen).
+const WHO_KEY = 'klusjes-van-wie';
+const readWho = () => { try { return localStorage.getItem(WHO_KEY) || null; } catch { return null; } };
+const saveWho = (n) => { try { n ? localStorage.setItem(WHO_KEY, n) : localStorage.removeItem(WHO_KEY); } catch { /* geen opslag: niet erg */ } };
+
+export default function Chores({ home, members = [], toast, googleReturn = null }) {
+  const { chores: all, act, agenda } = home;
+  const names = choreNames(members, all);
+  const counts = openCountByName(all);
+  const [whoPick, setWhoPick] = useState(readWho);
+  // Een gekozen naam die nergens meer voorkomt, valt vanzelf weg.
+  const who = (whoPick && names.find((n) => n.toLowerCase() === whoPick.toLowerCase())) || null;
+  const pickWho = (n) => { setWhoPick(n); saveWho(n); };
+  const chores = choresFor(all, who);
+  const showWho = Object.keys(counts).length > 0 || Boolean(who);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(null); // null | klusje | { nieuw }
   const [busyPhoto, setBusyPhoto] = useState(false);
@@ -24,7 +37,7 @@ export default function Chores({ home, toast, googleReturn = null }) {
     const t = text.trim();
     if (!t) return;
     setText(''); setError('');
-    try { await act.addChore({ title: t }); toast('Klusje genoteerd'); } catch (err) { setError(err.message); setText(t); }
+    try { await act.addChore({ title: t, assigned_to: who }); toast(who ? `Klusje voor ${who}` : 'Klusje genoteerd'); } catch (err) { setError(err.message); setText(t); }
   }
 
   async function onPhoto(file) {
@@ -32,7 +45,7 @@ export default function Chores({ home, toast, googleReturn = null }) {
     setBusyPhoto(true);
     try {
       const p = await chorePhoto(file);
-      setOpen({ nieuw: true, title: text.trim(), ...p });
+      setOpen({ nieuw: true, title: text.trim(), assigned_to: who, ...p });
       setText('');
     } catch (e) { setError(e.message); }
     setBusyPhoto(false);
@@ -53,10 +66,21 @@ export default function Chores({ home, toast, googleReturn = null }) {
 
       <AgendaCard home={home} googleReturn={googleReturn} toast={toast} />
 
+      {showWho && (
+        <div className="chips-wrap who-filter" role="group" aria-label="Van wie?">
+          <button className="pill" aria-pressed={!who} onClick={() => pickWho(null)}>Iedereen</button>
+          {names.filter((n) => counts[n.toLowerCase()] || n === who).map((n) => (
+            <button key={n} className="pill" aria-pressed={who === n} onClick={() => pickWho(who === n ? null : n)}>
+              <Avatar name={n} size={22} /> {n}{counts[n.toLowerCase()] ? <span className="muted"> {counts[n.toLowerCase()]}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+
       {!g.late.length && !g.planned.length && !g.later.length && (
         <div className="card empty">
           <ToolboxIllustration />
-          <b>{g.done.length ? 'Alle klusjes gedaan, knap!' : 'Nog geen klusjes'}</b>
+          <b>{g.done.length ? (who ? `${who} is klaar, knap!` : 'Alle klusjes gedaan, knap!') : who ? `Geen klusjes voor ${who}` : 'Nog geen klusjes'}</b>
           <span className="small muted">Zie je iets dat moet gebeuren? Typ het hierboven, neem er een foto van, of zeg "klusje: lamp vervangen in de gang".</span>
         </div>
       )}
@@ -83,6 +107,7 @@ export default function Chores({ home, toast, googleReturn = null }) {
           chore={open.nieuw ? null : open}
           initial={open.nieuw ? open : null}
           home={home}
+          names={names}
           linked={linked}
           onClose={() => setOpen(null)}
           toast={toast}
@@ -112,6 +137,7 @@ function ChoreRow({ c, today, linked, onOpen, onTick }) {
         <span className="grow" style={{ minWidth: 0 }}>
           <span className="name">{c.title}</span>
           <span className="tiny muted chore-sub">
+            {c.assigned_to && <span className="who"><Avatar name={c.assigned_to} size={18} /> {c.assigned_to}</span>}
             {c.planned_date
               ? <span className={'when' + (!c.done && c.planned_date < today ? ' late' : '')}><Icon name="calendar" size={14} /> {choreDay(c.planned_date, today)}{c.planned_time ? ` om ${c.planned_time}` : ''}</span>
               : !c.done && <span className="when plan">Inplannen</span>}
@@ -126,12 +152,13 @@ function ChoreRow({ c, today, linked, onOpen, onTick }) {
   );
 }
 
-function ChoreSheet({ chore, initial, home, linked, onClose, toast }) {
+function ChoreSheet({ chore, initial, home, names = [], linked, onClose, toast }) {
   const src = chore || initial || {};
   const [title, setTitle] = useState(src.title || '');
   const [note, setNote] = useState(src.note || '');
   const [date, setDate] = useState(src.planned_date || '');
   const [time, setTime] = useState(src.planned_time || '');
+  const [who, setWho] = useState(src.assigned_to || null);
   const [thumb, setThumb] = useState(src.thumb || null);
   const [photo, setPhoto] = useState(src.photo || null); // grote foto; bestaande laden we hieronder
   const [photoChanged, setPhotoChanged] = useState(Boolean(initial?.photo));
@@ -157,7 +184,7 @@ function ChoreSheet({ chore, initial, home, linked, onClose, toast }) {
 
   async function save() {
     setBusy(true); setError('');
-    const fields = { title: title.trim(), note: note.trim() || null, planned_date: date || null, planned_time: date && time ? time : null };
+    const fields = { title: title.trim(), note: note.trim() || null, planned_date: date || null, planned_time: date && time ? time : null, assigned_to: cleanName(who) };
     try {
       if (chore) {
         const patch = { ...fields };
@@ -168,7 +195,8 @@ function ChoreSheet({ chore, initial, home, linked, onClose, toast }) {
       }
       onClose();
       const dated = fields.planned_date && fields.planned_date !== (chore?.planned_date || null);
-      toast(dated && linked ? `Ingepland op ${longDay(fields.planned_date)} · komt in de agenda` : dated ? `Ingepland op ${longDay(fields.planned_date)}` : chore ? 'Klusje bewaard' : 'Klusje genoteerd');
+      const newWho = fields.assigned_to && fields.assigned_to !== (chore?.assigned_to || null) ? fields.assigned_to : null;
+      toast(dated && linked ? `Ingepland op ${longDay(fields.planned_date)} · komt in de agenda` : dated ? `Ingepland op ${longDay(fields.planned_date)}` : newWho ? `Klusje voor ${newWho}` : chore ? 'Klusje bewaard' : 'Klusje genoteerd');
     } catch (e) { setError(e.message); setBusy(false); }
   }
 
@@ -210,6 +238,8 @@ function ChoreSheet({ chore, initial, home, linked, onClose, toast }) {
 
         <label className="field">Wat moet er gebeuren?<input className="input" value={title} maxLength={120} placeholder="bv. Lamp vervangen in de gang" onChange={(e) => setTitle(e.target.value)} autoFocus={!chore && !title} /></label>
         <label className="field">Extra uitleg (mag leeg)<textarea className="input textarea" value={note} maxLength={1000} rows={2} placeholder="bv. E27-lamp, ligt in de kelder" onChange={(e) => setNote(e.target.value)} /></label>
+
+        <WhoPicker names={names} who={who} setWho={setWho} />
 
         <div className="stack" style={{ gap: 8 }}>
           <span className="small bold">Wanneer?</span>
@@ -253,6 +283,48 @@ function ChoreSheet({ chore, initial, home, linked, onClose, toast }) {
       {big && (
         <div className="photo-full" onClick={(e) => { e.stopPropagation(); setBig(false); }} role="dialog" aria-label="Foto">
           <img src={photo || thumb} alt="Foto van het klusje" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Een rondje met de eerste letter van de naam, elke naam zijn eigen kleur.
+function Avatar({ name, size = 20 }) {
+  return (
+    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.5), background: nameColor(name) }}>
+      {String(name).charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+// "Voor wie?": iedereen, iemand van het gezin, of een andere naam (bv. een kind zonder account).
+function WhoPicker({ names, who, setWho }) {
+  const list = who && !names.some((n) => n.toLowerCase() === who.toLowerCase()) ? [...names, who] : names;
+  const [typing, setTyping] = useState(false);
+  const [other, setOther] = useState('');
+  function addOther(e) {
+    e?.preventDefault();
+    const n = cleanName(other);
+    if (n) setWho(list.find((x) => x.toLowerCase() === n.toLowerCase()) || n);
+    setOther(''); setTyping(false);
+  }
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="small bold">Voor wie?</span>
+      <div className="chips-wrap" role="group" aria-label="Voor wie?">
+        <button className="pill" aria-pressed={!who} onClick={() => setWho(null)}>Iedereen</button>
+        {list.map((n) => (
+          <button key={n} className="pill" aria-pressed={who === n} onClick={() => setWho(who === n ? null : n)}><Avatar name={n} size={22} /> {n}</button>
+        ))}
+        {!typing && <button className="pill" onClick={() => setTyping(true)}><Icon name="plus" size={16} /> {list.length ? 'Iemand anders' : 'Naam'}</button>}
+      </div>
+      {typing && (
+        <div className="row">
+          <input className="input grow" value={other} maxLength={40} placeholder="bv. Lotte" aria-label="Naam" autoFocus
+            onChange={(e) => setOther(e.target.value)} onBlur={() => other.trim() && addOther()}
+            onKeyDown={(e) => { if (e.key === 'Enter') addOther(e); if (e.key === 'Escape') { setTyping(false); setOther(''); } }} />
+          <button className="btn" disabled={!other.trim()} onClick={addOther} style={{ minHeight: 50, padding: '0 16px' }}>Kies</button>
         </div>
       )}
     </div>

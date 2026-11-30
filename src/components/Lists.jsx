@@ -22,7 +22,7 @@ const STATUS = {
   op: { label: 'Op', next: 'ok' },
 };
 
-export default function Lists({ hid, home, tab, setTab, toast, googleReturn }) {
+export default function Lists({ hid, home, members = [], tab, setTab, toast, googleReturn }) {
   const chores = home.chores.filter((c) => !c.done).length;
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
@@ -32,7 +32,7 @@ export default function Lists({ hid, home, tab, setTab, toast, googleReturn }) {
         <button aria-pressed={tab === 'voorraad'} onClick={() => setTab('voorraad')}>Voorraad</button>
         <button aria-pressed={tab === 'klusjes'} onClick={() => setTab('klusjes')}>Klusjes{chores ? ` (${chores})` : ''}</button>
       </div>
-      {tab === 'voorraad' ? <Pantry home={home} toast={toast} /> : tab === 'klusjes' ? <Chores home={home} toast={toast} googleReturn={googleReturn} /> : <Shopping hid={hid} home={home} toast={toast} />}
+      {tab === 'voorraad' ? <Pantry home={home} toast={toast} /> : tab === 'klusjes' ? <Chores home={home} members={members} toast={toast} googleReturn={googleReturn} /> : <Shopping hid={hid} home={home} toast={toast} />}
     </div>
   );
 }
