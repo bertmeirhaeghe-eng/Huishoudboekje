@@ -5,6 +5,7 @@ import { categoriesFor } from '../lib/categories.js';
 import { apiClosing, closingBalance, markDuplicates, readBankApi, readBankCSV, shiftDate, NEAR_BEFORE, NEAR_AFTER } from '../lib/bankimport.js';
 import { dayLabel, money, todayISO } from '../lib/format.js';
 import { store } from '../lib/store.js';
+import { filterBanks, initials, sortBanks } from '../lib/banks.js';
 import { aiCategoryRequest, applyAiCategories, chunks, rowsForAi } from '../lib/ai.js';
 
 const NAMES_KEY = 'boekje-eigen-namen';
@@ -62,7 +63,7 @@ export default function BankImport({ household, isOwner, onBack, onDone, bankRet
     try {
       const own = n.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
       const r = f.bank
-        ? { bank: 'Crelan', rows: readBankApi(f.bank.transactions, { ownNames: own }) }
+        ? { bank: f.bank.bankName || 'Bank', rows: readBankApi(f.bank.transactions, { ownNames: own }) }
         : readBankCSV(f.text, { ownNames: own });
       const dates = r.rows.map((x) => x.date).sort();
       const existing = dates.length ? (await store.listEntries(household.id, shiftDate(dates[0], -NEAR_BEFORE), shiftDate(dates[dates.length - 1], NEAR_AFTER))).filter((e) => e.book === b) : [];
@@ -77,7 +78,10 @@ export default function BankImport({ household, isOwner, onBack, onDone, bankRet
     }
   }
 
-  function fromBank(acc) {
+  const [justLinked, setJustLinked] = useState('');
+
+  function fromBank(acc, linked = '') {
+    setJustLinked(linked);
     const b = bookFor(acc.iban || acc.uid);
     const useBook = isOwner ? b : 'gezin';
     setBook(useBook);
@@ -137,15 +141,15 @@ export default function BankImport({ household, isOwner, onBack, onDone, bankRet
       {!rows && (
         <section className="card stack" style={{ gap: 12 }}>
           {isOwner && store.mode !== 'demo' && <b>Of met een bestand</b>}
-          <span className="small muted">Download je verrichtingen als CSV-bestand in myCrelan (of de app van je bank) en kies het hier. Je ziet eerst alles en beslist zelf wat erin komt. Wat al in het boekje staat, slaat de app over, ook als je het zelf of met je stem al had ingegeven.</span>
+          <span className="small muted">Download je verrichtingen als CSV-bestand op de website of in de app van je bank en kies het hier. Je ziet eerst alles en beslist zelf wat erin komt. Wat al in het boekje staat, slaat de app over, ook als je het zelf of met je stem al had ingegeven.</span>
           <button className="btn" onClick={() => input.current?.click()}><Icon name="download" /> CSV-bestand kiezen</button>
           <input ref={input} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           <details className="small">
-            <summary className="bold">Zo vind je het bestand bij Crelan</summary>
+            <summary className="bold">Zo vind je het bestand bij je bank</summary>
             <ol style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.5 }}>
-              <li>Log in op myCrelan op de computer.</li>
+              <li>Log in op de website van je bank, liefst op de computer (bv. myCrelan, KBC Touch, Belfius Direct Net).</li>
               <li>Open je rekening en kies de periode.</li>
-              <li>Klik op exporteren en kies CSV.</li>
+              <li>Klik op exporteren of downloaden en kies CSV.</li>
             </ol>
           </details>
         </section>
@@ -167,8 +171,9 @@ export default function BankImport({ household, isOwner, onBack, onDone, bankRet
 
       {rows && (
         <>
+          {justLinked && <div className="notice ok-notice"><Icon name="check" size={16} /> Gelukt, {justLinked} is gekoppeld! Kijk de verrichtingen hieronder even na en tik onderaan op importeren.</div>}
           <section className="card stack" style={{ gap: 8 }}>
-            <div className="spread"><b>{bank} · {file?.bank ? `opgehaald, ${file.name}` : file?.name}</b><button className="tiny bold link" onClick={() => { setRows(null); setFile(null); }}>{file?.bank ? 'Terug' : 'Ander bestand'}</button></div>
+            <div className="spread"><b>{bank} · {file?.bank ? `opgehaald, ${file.name}` : file?.name}</b><button className="tiny bold link" onClick={() => { setRows(null); setFile(null); setJustLinked(''); }}>{file?.bank ? 'Terug' : 'Ander bestand'}</button></div>
             <div className="spread small"><span>Nieuwe boekingen</span><b>{chosen.length}</b></div>
             <div className="spread small"><span>In / uit</span><b><span style={{ color: 'var(--green)' }}>+ {money(sumIn)}</span> / − {money(sumOut)}</b></div>
             <div className="spread small muted"><span>Overgeslagen (staat er al of misschien al)</span><span>{skipped.length}</span></div>
@@ -229,29 +234,69 @@ function ImportRow({ r, book, onToggle, onCat }) {
 }
 
 
-// ───────────── Rechtstreeks bij Crelan ophalen (Enable Banking) ─────────────
+// ───────────── Rechtstreeks bij de bank ophalen (Enable Banking) ─────────────
+// Een wizard in drie stappen: 1. bank kiezen, 2. toestemming geven bij de bank, 3. klaar.
+// Wie de app gebruikt, ziet nooit sleutels of codes: die staan bij de beheerder in Supabase.
 
 const longDate = (iso) => new Date(iso).toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' });
 // Een terugkeer van de bank mag maar één keer verwerkt worden (de code van de bank werkt maar één keer).
 let handledReturn = null;
 const daysLeft = (iso) => Math.floor((Date.parse(iso) - Date.now()) / 86400000);
+const CHOICE_KEY = 'boekje-bank-keuze';
+const FIRST = 12; // zoveel banken tonen we eerst, de rest na "Toon alle banken"
+
+function loadChoice() {
+  try { return JSON.parse(localStorage.getItem(CHOICE_KEY) || 'null'); } catch { return null; }
+}
+
+function BankLogo({ bank, size = 40 }) {
+  const [broken, setBroken] = useState(false);
+  const style = { width: size, height: size, flex: `0 0 ${size}px` };
+  if (bank?.logo && !broken) {
+    return <span className="bank-logo" style={style}><img src={bank.logo} alt="" loading="lazy" onError={() => setBroken(true)} /></span>;
+  }
+  return <span className="bank-logo letters" style={{ ...style, fontSize: size * 0.36 }} aria-hidden="true">{initials(bank?.name)}</span>;
+}
+
+function Steps({ at }) {
+  const steps = ['Kies je bank', 'Geef toestemming', 'Klaar'];
+  return (
+    <ol className="steps" aria-label={`Stap ${at} van 3`}>
+      {steps.map((t, i) => (
+        <li key={t} className={i + 1 < at ? 'done' : i + 1 === at ? 'now' : ''} aria-current={i + 1 === at ? 'step' : undefined}>
+          <span className="dot">{i + 1 < at ? <Icon name="check" size={14} /> : i + 1}</span>
+          <span className="label">{t}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function BankLink({ bankReturn, onFetched }) {
   const [status, setStatus] = useState(null); // null = laden
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [notAllowed, setNotAllowed] = useState(false);
   const [expired, setExpired] = useState(false);
   const [account, setAccount] = useState('');
   const [confirmOff, setConfirmOff] = useState(false);
+  const [picking, setPicking] = useState(false); // een (andere) bank kiezen, ook als er al een gekoppeld is
+  const [banks, setBanks] = useState(null); // lijst van banken, pas geladen als je kiest
+  const [banksError, setBanksError] = useState('');
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
+  const [chosen, setChosen] = useState(null); // { name, country, logo }
 
-  async function fetchNow(uid = account, st = status) {
+  const bankName = status?.bank || chosen?.name || 'je bank';
+
+  async function fetchNow(uid = account, st = status, linked = '') {
     setBusy('ophalen');
     setError('');
     try {
       const res = await store.bank('fetch', { account: uid || st?.accounts?.[0]?.uid });
       const acc = res.accounts?.[0];
       if (!acc) throw new Error('De bank gaf geen rekening door.');
-      onFetched(acc);
+      onFetched({ ...acc, bankName: res.bank || st?.bank || '' }, linked);
     } catch (e) {
       if (e.code === 'verlopen') setExpired(true);
       setError(e.message);
@@ -267,7 +312,7 @@ function BankLink({ bankReturn, onFetched }) {
         if (bankReturn && handledReturn !== bankReturn) {
           handledReturn = bankReturn;
           if (bankReturn.error) {
-            setError(bankReturn.error === 'access_denied' ? 'Je gaf bij Crelan geen toestemming. Er is niets gekoppeld.' : `Crelan gaf een fout: ${bankReturn.description || bankReturn.error}`);
+            setError(bankReturn.error === 'access_denied' ? 'Je gaf bij de bank geen toestemming. Er is niets gekoppeld. Je kan het gewoon opnieuw proberen.' : `De bank gaf een fout: ${bankReturn.description || bankReturn.error}. Probeer het over een kwartiertje opnieuw.`);
           } else {
             setBusy('koppelen');
             const st = await store.bank('finish', { code: bankReturn.code, state: bankReturn.state });
@@ -275,7 +320,7 @@ function BankLink({ bankReturn, onFetched }) {
             const full = { ready: true, ...st };
             setStatus(full);
             setAccount(st.accounts?.[0]?.uid || '');
-            await fetchNow(st.accounts?.[0]?.uid, full);
+            await fetchNow(st.accounts?.[0]?.uid, full, st.bank || 'je bank');
             return;
           }
         }
@@ -286,93 +331,206 @@ function BankLink({ bankReturn, onFetched }) {
         if (st.valid_until && daysLeft(st.valid_until) < 0) setExpired(true);
       } catch (e) {
         if (off) return;
+        if (e.code === 'niet-toegelaten') setNotAllowed(true);
         setStatus((s) => s || { ready: e.code !== 'niet-ingesteld', linked: false, missing: e.code === 'niet-ingesteld' ? e.message : '' });
-        if (e.code !== 'niet-ingesteld') setError(e.message);
+        if (e.code !== 'niet-ingesteld' && e.code !== 'niet-toegelaten') setError(e.message);
         setBusy('');
       }
     })();
     return () => { off = true; };
   }, []);
 
-  async function link() {
+  // De lijst van banken laden zodra je moet kiezen.
+  const choosing = status?.ready && (!status.linked || picking) && !chosen;
+  useEffect(() => {
+    if (!choosing || banks) return;
+    let off = false;
+    store.bank('banks', { country: 'BE' })
+      .then((res) => { if (!off) setBanks(sortBanks(res.banks || [])); })
+      .catch((e) => { if (!off) setBanksError(e.message); });
+    return () => { off = true; };
+  }, [choosing, banks]);
+
+  function choose(b) {
+    setChosen(b);
+    setNotAllowed(false);
+    setError('');
+    try { localStorage.setItem(CHOICE_KEY, JSON.stringify(b)); } catch {}
+  }
+
+  async function link(b = chosen) {
     setBusy('koppelen');
     setError('');
     try {
-      const { url } = await store.bank('start');
-      location.href = url; // naar Crelan; daarna komt de bank terug naar de app
+      const prev = loadChoice();
+      const name = b?.name || status?.bank || prev?.name;
+      const { url } = await store.bank('start', name ? { bank: name, country: b?.country || prev?.country || 'BE' } : {});
+      location.href = url; // naar de bank; daarna komt de bank terug naar de app
     } catch (e) {
-      setError(e.message);
+      if (e.code === 'niet-toegelaten') setNotAllowed(true);
+      else setError(e.message);
       setBusy('');
     }
   }
 
   async function unlink() {
     setBusy('loskoppelen');
-    try { await store.bank('unlink'); setStatus((s) => ({ ...s, linked: false, accounts: [] })); setExpired(false); } catch (e) { setError(e.message); }
+    try { await store.bank('unlink'); setStatus((s) => ({ ...s, linked: false, accounts: [], bank: null })); setExpired(false); setChosen(null); } catch (e) { setError(e.message); }
     setBusy('');
     setConfirmOff(false);
   }
 
   if (!status || status.demo) {
-    if (!status && (busy || bankReturn)) return <section className="card small muted">{busy === 'koppelen' ? 'Crelan koppelen…' : 'Even geduld…'}</section>;
+    if (!status && (busy || bankReturn)) {
+      return (
+        <section className="card stack" style={{ gap: 12 }}>
+          <Steps at={3} />
+          <span className="small muted">{busy === 'ophalen' ? 'Je verrichtingen ophalen…' : 'Even geduld, we bewaren je toestemming…'}</span>
+        </section>
+      );
+    }
     return null;
   }
 
   const left = status.valid_until ? daysLeft(status.valid_until) : null;
   const soon = expired || (left != null && left < 14);
 
-  return (
-    <section className="card stack" style={{ gap: 12 }}>
-      <div className="row" style={{ gap: 10 }}><Icon name="link" /><b>Rechtstreeks van Crelan</b></div>
-
-      {!status.ready && (
+  // De beheerder heeft de sleutels nog niet ingesteld.
+  if (!status.ready) {
+    return (
+      <section className="card stack" style={{ gap: 12 }}>
+        <div className="row" style={{ gap: 10 }}><Icon name="link" /><b>Bank koppelen</b></div>
         <span className="small muted">
-          Nog niet ingesteld. Volg eenmalig de stappen in de handleiding (Bank automatisch koppelen), daarna haalt de app je verrichtingen met één tik op.
+          Dit is nog niet ingesteld door wie de app beheert. Tot dan kan je hieronder een bestand van je bank opladen.
           {status.missing ? ` ${status.missing}` : ''}
         </span>
-      )}
+      </section>
+    );
+  }
 
-      {status.ready && !status.linked && (
-        <>
-          <span className="small muted">Koppel één keer je rekening. Daarna haalt de app je verrichtingen met één tik op, zonder bestanden. De app kan alleen lezen, nooit geld overschrijven.</span>
-          <button className="btn" disabled={Boolean(busy)} onClick={link}><Icon name="link" /> {busy === 'koppelen' ? 'Naar Crelan…' : 'Crelan koppelen'}</button>
-        </>
-      )}
+  // Stap 3: terug van de bank, bezig met bewaren en ophalen.
+  if (busy === 'koppelen' && bankReturn && !error) {
+    return (
+      <section className="card stack" style={{ gap: 12 }}>
+        <Steps at={3} />
+        <span className="small muted">Even geduld, we bewaren je toestemming…</span>
+      </section>
+    );
+  }
 
-      {status.ready && status.linked && (
-        <>
-          {status.accounts?.length > 1 && (
-            <label className="field">
-              Rekening
-              <select className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
-                {status.accounts.map((a) => <option key={a.uid} value={a.uid}>{[a.name, a.iban].filter(Boolean).join(' · ')}</option>)}
-              </select>
-            </label>
-          )}
-          {!expired && (
-            <button className="btn" disabled={Boolean(busy)} onClick={() => fetchNow()}>
-              <Icon name="download" /> {busy === 'ophalen' ? 'Ophalen bij Crelan…' : busy === 'koppelen' ? 'Crelan koppelen…' : 'Nieuwe verrichtingen ophalen'}
-            </button>
-          )}
-          {status.valid_until && (
-            <span className={'small' + (soon ? '' : ' muted')}>
-              {expired ? 'De toestemming bij Crelan is verlopen. Vernieuw ze even, dat duurt een minuutje.' : soon ? `De toestemming loopt af op ${longDate(status.valid_until)}. Vernieuw ze even, dat duurt een minuutje.` : `Toestemming geldig tot ${longDate(status.valid_until)}.`}
-            </span>
-          )}
-          {soon && <button className={'btn' + (expired ? '' : ' ghost')} disabled={Boolean(busy)} onClick={link}><Icon name="repeat" /> Toestemming vernieuwen</button>}
-          {!confirmOff
-            ? <button className="tiny link" style={{ alignSelf: 'flex-start', color: 'var(--muted)' }} onClick={() => setConfirmOff(true)}>Koppeling verwijderen</button>
-            : (
-              <div className="row small" style={{ gap: 12 }}>
-                <span>Zeker? Je kan later opnieuw koppelen.</span>
-                <button className="tiny bold link" disabled={Boolean(busy)} onClick={unlink}>Ja, verwijderen</button>
-                <button className="tiny link" onClick={() => setConfirmOff(false)}>Nee</button>
-              </div>
-            )}
-        </>
-      )}
+  // Stap 2: uitleg en naar de bank.
+  if (chosen && (!status.linked || picking)) {
+    return (
+      <section className="card stack" style={{ gap: 14 }}>
+        <Steps at={2} />
+        <div className="row" style={{ gap: 12 }}>
+          <BankLogo bank={chosen} size={52} />
+          <div className="stack" style={{ gap: 2 }}>
+            <b style={{ fontSize: 18 }}>{chosen.name}</b>
+            <span className="small muted">Je gaat nu even naar je bank.</span>
+          </div>
+        </div>
+        <ul className="bank-facts">
+          <li><Icon name="phone" size={18} /> <span>Je meldt je aan zoals altijd: met itsme, je kaartlezer of de app van je bank.</span></li>
+          <li><Icon name="shield" size={18} /> <span>Het huishoudboekje kan alleen <b>kijken</b>. Het kan nooit geld overschrijven.</span></li>
+          <li><Icon name="repeat" size={18} /> <span>Daarna kom je vanzelf hier terug. Elke 6 maanden vraagt de bank om opnieuw te bevestigen.</span></li>
+        </ul>
+        {notAllowed && <NotAllowed />}
+        {error && <div className="error">{error}</div>}
+        <button className="btn big" disabled={Boolean(busy)} onClick={() => link(chosen)}>
+          {busy === 'koppelen' ? `Naar ${chosen.name}…` : `Ga naar ${chosen.name}`} <Icon name="next" />
+        </button>
+        <button className="tiny bold link" style={{ alignSelf: 'center' }} onClick={() => { setChosen(null); setNotAllowed(false); setError(''); }}>Andere bank kiezen</button>
+      </section>
+    );
+  }
 
+  // Stap 1: bank kiezen.
+  if (!status.linked || picking) {
+    const prev = loadChoice();
+    const shown = banks ? filterBanks(banks, query) : [];
+    const list = query || all ? shown : shown.slice(0, FIRST);
+    return (
+      <section className="card stack" style={{ gap: 14 }}>
+        <Steps at={1} />
+        <div className="stack" style={{ gap: 4 }}>
+          <b style={{ fontSize: 18 }}>Bij welke bank is je rekening?</b>
+          <span className="small muted">Koppel één keer je rekening. Daarna haalt de app je verrichtingen met één tik op, zonder bestanden.</span>
+        </div>
+        {notAllowed && <NotAllowed />}
+        {error && <div className="error">{error}</div>}
+        {banksError && <div className="error">{banksError}</div>}
+        {!banks && !banksError && <span className="small muted">Banken laden…</span>}
+        {banks && (
+          <>
+            <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Zoek je bank, bv. KBC" aria-label="Zoek je bank" />
+            <div className="bank-grid">
+              {list.map((b) => (
+                <button key={b.name + b.country} className={'bank-tile' + (prev?.name === b.name ? ' last' : '')} onClick={() => choose(b)}>
+                  <BankLogo bank={b} />
+                  <span className="name">{b.name}</span>
+                </button>
+              ))}
+            </div>
+            {!shown.length && <span className="small muted">Geen bank gevonden met "{query}". Laad dan hieronder een bestand op.</span>}
+            {!query && !all && shown.length > FIRST && <button className="btn ghost" onClick={() => setAll(true)}>Toon alle banken ({shown.length})</button>}
+          </>
+        )}
+        {picking && <button className="tiny bold link" style={{ alignSelf: 'center' }} onClick={() => { setPicking(false); setQuery(''); }}>Annuleren</button>}
+      </section>
+    );
+  }
+
+  // Gekoppeld: ophalen, vernieuwen of loskoppelen.
+  const linkedBank = (banks || []).find((b) => b.name === status.bank) || (loadChoice()?.name === status.bank ? loadChoice() : { name: status.bank || 'Bank' });
+  return (
+    <section className="card stack" style={{ gap: 12 }}>
+      <div className="row" style={{ gap: 10 }}><BankLogo bank={linkedBank} size={32} /><b>Rechtstreeks van {bankName}</b></div>
+
+      {status.accounts?.length > 1 && (
+        <label className="field">
+          Rekening
+          <select className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
+            {status.accounts.map((a) => <option key={a.uid} value={a.uid}>{[a.name, a.iban].filter(Boolean).join(' · ')}</option>)}
+          </select>
+        </label>
+      )}
+      {!expired && (
+        <button className="btn" disabled={Boolean(busy)} onClick={() => fetchNow()}>
+          <Icon name="download" /> {busy === 'ophalen' ? `Ophalen bij ${bankName}…` : busy === 'koppelen' ? 'Even geduld…' : 'Nieuwe verrichtingen ophalen'}
+        </button>
+      )}
+      {status.valid_until && (
+        <span className={'small' + (soon ? '' : ' muted')}>
+          {expired ? `De toestemming bij ${bankName} is verlopen. Vernieuw ze even, dat duurt een minuutje.` : soon ? `De toestemming loopt af op ${longDate(status.valid_until)}. Vernieuw ze even, dat duurt een minuutje.` : `Toestemming geldig tot ${longDate(status.valid_until)}.`}
+        </span>
+      )}
+      {soon && <button className={'btn' + (expired ? '' : ' ghost')} disabled={Boolean(busy)} onClick={() => link({ name: status.bank })}><Icon name="repeat" /> Toestemming vernieuwen</button>}
       {error && <div className="error">{error}</div>}
+      {!confirmOff
+        ? (
+          <div className="row" style={{ gap: 16 }}>
+            <button className="tiny link" style={{ color: 'var(--muted)' }} onClick={() => setPicking(true)}>Andere bank koppelen</button>
+            <button className="tiny link" style={{ color: 'var(--muted)' }} onClick={() => setConfirmOff(true)}>Koppeling verwijderen</button>
+          </div>
+        )
+        : (
+          <div className="row small" style={{ gap: 12 }}>
+            <span>Zeker? Je kan later opnieuw koppelen.</span>
+            <button className="tiny bold link" disabled={Boolean(busy)} onClick={unlink}>Ja, verwijderen</button>
+            <button className="tiny link" onClick={() => setConfirmOff(false)}>Nee</button>
+          </div>
+        )}
     </section>
+  );
+}
+
+// In de gratis modus van Enable Banking moet de beheerder elke rekening één keer toelaten.
+function NotAllowed() {
+  return (
+    <div className="notice stack" style={{ gap: 6 }}>
+      <b>Je rekening moet nog één keer toegelaten worden</b>
+      <span>Vraag aan wie de app beheert om je rekening toe te laten. Dat duurt 5 minuten en gebeurt maar één keer: jij bevestigt het dan met de app van je bank. Probeer daarna hier opnieuw.</span>
+    </div>
   );
 }
