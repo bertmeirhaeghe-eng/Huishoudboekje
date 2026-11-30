@@ -209,6 +209,17 @@ export function useHome(hid) {
         return run((d) => ({ shopping: d.shopping.filter((s) => !s.done) }), () => store.deleteRows('shopping_items', ids));
       },
 
+      // Merk kiezen: een A-merk, 'huismerk', of null (om het even).
+      setShoppingBrand(id, brand) {
+        const b = brand ? String(brand).trim().slice(0, 60) : null;
+        return run((d) => ({ shopping: d.shopping.map((s) => (s.id === id ? { ...s, brand: b } : s)) }), () => store.updateRow('shopping_items', id, { brand: b }));
+      },
+
+      // Een foto die de app vond. Lukt bewaren niet (database nog niet bijgewerkt), dan is dat niet erg.
+      async setShoppingImage(id, url) {
+        try { await store.updateRow('shopping_items', id, { image_url: url }); } catch { /* niet erg */ }
+      },
+
       deleteShopping(id) {
         return run((d) => ({ shopping: d.shopping.filter((s) => s.id !== id) }), () => store.deleteRows('shopping_items', [id]));
       },

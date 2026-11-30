@@ -599,3 +599,25 @@ details summary { cursor: pointer; }
 .bank-facts li > svg { flex: 0 0 auto; margin-top: 2px; color: var(--green); }
 .btn.big { min-height: 58px; font-size: 17px; }
 .ok-notice { background: var(--green-soft); color: var(--green-dark); display: flex; gap: 8px; align-items: flex-start; }
+
+/* Prijzen bij de boodschappen */
+.store-dot { display: inline-block; border-radius: 50%; flex-shrink: 0; }
+.store-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--bg); font-size: 13px; font-weight: 600; }
+.store-chip.top { background: var(--green-soft); color: var(--green-dark); }
+.thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line-soft); flex-shrink: 0; }
+.thumb.empty { background: var(--bg); border-color: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.thumb.big { width: 64px; height: 64px; border-radius: 14px; }
+.price-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; margin-top: 2px; }
+.promo-tag { display: inline-block; background: var(--orange); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.2px; border-radius: 6px; padding: 2px 6px; line-height: 1.3; }
+.best-tag { margin-left: 8px; background: var(--green-soft); color: var(--green-dark); font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
+.price-btn { font-size: 18px; font-weight: 800; color: var(--green); }
+.price-btn.promo { color: var(--orange); }
+.price-list { padding-top: 4px; padding-bottom: 4px; }
+.price-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.price-row:last-of-type { border-bottom: 0; }
+.price-row > .store-dot { margin-top: 6px; }
+.price-row .price { white-space: nowrap; }
+.price-row.best .price b { color: var(--green); }
+.brand-ask { border: 1px solid var(--green-soft); }
+.pp-credit { text-align: center; padding: 2px 8px; }
+.pp-credit a { font-weight: 700; }
