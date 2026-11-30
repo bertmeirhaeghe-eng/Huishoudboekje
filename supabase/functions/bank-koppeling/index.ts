@@ -1,12 +1,14 @@
-// Supabase Edge Function "bank-koppeling": haalt verrichtingen rechtstreeks bij Crelan op via
+// Supabase Edge Function "bank-koppeling": haalt verrichtingen rechtstreeks bij de bank op via
 // Enable Banking (open banking, PSD2). Alleen lezen: deze functie kan nooit geld overschrijven.
+// Elk gezin kiest zelf zijn bank in de app (KBC, Belfius, Crelan, ...). De sleutels hieronder
+// zijn van wie de app beheert; wie de app gebruikt, ziet ze nooit.
 //
 // Geheimen in Supabase (Edge Functions → Secrets), nooit in de app zelf:
 //   ENABLE_BANKING_APP_ID       het Application ID uit het Enable Banking Control Panel
 //   ENABLE_BANKING_PRIVATE_KEY  de volledige inhoud van het .pem-bestand dat je kreeg
 // Optioneel:
 //   BANK_REDIRECT_URL  adres van de app (standaard https://bertmeirhaeghe-eng.github.io/Huishoudboekje/)
-//   BANK_NAME          naam van de bank bij Enable Banking (standaard Crelan)
+//   BANK_NAME          bank als de app geen bank meestuurt (standaard Crelan, voor oudere versies van de app)
 //   BANK_COUNTRY       land (standaard BE)
 //
 // Alleen de eigenaar van het gezin kan de bank koppelen en verrichtingen ophalen.
@@ -24,6 +26,7 @@ const json = (body: unknown, status = 200) =>
 
 const env = (k: string, d = '') => Deno.env.get(k) || d;
 const REDIRECT = () => env('BANK_REDIRECT_URL', 'https://bertmeirhaeghe-eng.github.io/Huishoudboekje/');
+const NIET_TOEGELATEN = 'De bank gaf geen rekening door. Deze rekening is waarschijnlijk nog niet toegelaten. Vraag aan wie de app beheert om ze één keer toe te laten, en probeer daarna opnieuw.';
 const MAX_DAYS = 180; // Europese regel: na 180 dagen moet je de toestemming opnieuw geven.
 const FIRST_DAYS = 90; // De eerste keer halen we 3 maanden op.
 const OVERLAP_DAYS = 10; // Daarna altijd wat overlap: de dubbel-controle in de app haalt wat er al staat eruit.
@@ -31,6 +34,7 @@ const OVERLAP_DAYS = 10; // Daarna altijd wat overlap: de dubbel-controle in de 
 class Fout extends Error {
   code: string;
   status: number;
+  http = 0; // de oorspronkelijke status van Enable Banking
   constructor(code: string, message: string, status = 400) { super(message); this.code = code; this.status = status; }
 }
 
@@ -98,10 +102,12 @@ async function eb(method: string, path: string, body?: unknown) {
       throw new Fout('niet-ingesteld', 'Enable Banking herkent de app niet. Kijk of ENABLE_BANKING_APP_ID en de sleutel kloppen.', 503);
     }
     if (/expired|revoked|invalid session|session.*(closed|not found)|EXPIRED|REVOKED|CLOSED/i.test(msg + text) || (res.status === 401 && path.startsWith('/accounts'))) {
-      throw new Fout('verlopen', 'De toestemming bij de bank is verlopen. Koppel Crelan opnieuw.', 409);
+      throw new Fout('verlopen', 'De toestemming bij de bank is verlopen. Vernieuw ze even, dat duurt een minuutje.', 409);
     }
     if (res.status === 429) throw new Fout('te-vaak', 'De bank laat maar een paar keer per dag ophalen toe. Probeer het later opnieuw.', 429);
-    throw new Fout('bank', `De bank gaf een fout (${res.status}). Probeer het later opnieuw.`, 502);
+    const f = new Fout('bank', `De bank gaf een fout (${res.status}). Probeer het later opnieuw.`, 502);
+    f.http = res.status;
+    throw f;
   }
   return data;
 }
@@ -112,6 +118,22 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return day(d); };
 
 type Account = { uid: string; iban: string; name: string; currency: string };
+
+// De lijst van banken per land verandert zelden: een uur onthouden.
+const COUNTRIES = ['BE', 'NL', 'LU', 'FR', 'DE'];
+const bankCache: Record<string, { at: number; list: Array<Record<string, unknown>> }> = {};
+async function banksIn(country: string) {
+  const c = bankCache[country];
+  if (c && Date.now() - c.at < 3600_000) return c.list;
+  const list = await eb('GET', `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`);
+  const aspsps = (list.aspsps as Array<Record<string, unknown>>) || [];
+  bankCache[country] = { at: Date.now(), list: aspsps };
+  return aspsps;
+}
+const countryOf = (v: unknown) => {
+  const c = String(v || env('BANK_COUNTRY', 'BE')).toUpperCase();
+  return COUNTRIES.includes(c) ? c : 'BE';
+};
 const publicLink = (l: Record<string, unknown> | null) => (l && l.session_id
   ? { linked: true, bank: l.bank, valid_until: l.valid_until, accounts: ((l.accounts as Account[]) || []).map((a) => ({ uid: a.uid, iban: a.iban, name: a.name })) }
   : { linked: false });
@@ -158,15 +180,25 @@ Deno.serve(async (req) => {
       return json({ ready, ...publicLink(link) });
     }
 
+    // Welke banken kan je kiezen? Alleen naam, land en logo.
+    if (action === 'banks') {
+      const country = countryOf(body.country);
+      const list = await banksIn(country);
+      return json({
+        country,
+        banks: list.map((a) => ({ name: String(a.name), country: String(a.country || country), logo: typeof a.logo === 'string' ? a.logo : '' })),
+      });
+    }
+
     if (action === 'start') {
-      // Hoe lang mag de toestemming bij deze bank? Hoogstens 180 dagen.
-      const bankName = env('BANK_NAME', 'Crelan');
-      const country = env('BANK_COUNTRY', 'BE');
-      const list = await eb('GET', `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`);
-      const aspsps = (list.aspsps as Array<Record<string, unknown>>) || [];
+      // De bank die gekozen werd in de app. Bij een vernieuwing: dezelfde bank als vorige keer.
+      const bankName = String(body.bank || link?.bank || env('BANK_NAME', 'Crelan')).trim();
+      const country = countryOf(body.country);
+      const aspsps = await banksIn(country);
       const bank = aspsps.find((a) => String(a.name).toLowerCase() === bankName.toLowerCase())
         || aspsps.find((a) => String(a.name).toLowerCase().includes(bankName.toLowerCase()));
-      if (!bank) throw new Fout('bank', `${bankName} staat (nog) niet in de lijst van Enable Banking.`, 404);
+      if (!bank) throw new Fout('bank', `${bankName} staat (nog) niet in de lijst van banken. Kies een andere bank of laad een bestand op.`, 404);
+      // Hoe lang mag de toestemming bij deze bank? Hoogstens 180 dagen.
       const maxSec = Number(bank.maximum_consent_validity) || MAX_DAYS * 86400;
       const validUntil = new Date(Date.now() + Math.min(maxSec, MAX_DAYS * 86400) * 1000 - 60_000).toISOString();
       const state = crypto.randomUUID();
@@ -178,28 +210,35 @@ Deno.serve(async (req) => {
         psu_type: 'personal',
       });
       await save({ pending_state: state, pending_at: new Date().toISOString() });
-      return json({ url: res.url });
+      return json({ url: res.url, bank: bank.name });
     }
 
     if (action === 'finish') {
       const code = String(body.code || '');
       const state = String(body.state || '');
       if (!code) throw new Fout('bank', 'De bank gaf geen toestemming terug.', 400);
-      if (!link?.pending_state || link.pending_state !== state) throw new Fout('bank', 'Deze koppeling hoort niet bij jouw aanvraag. Begin opnieuw met Crelan koppelen.', 400);
-      const s = await eb('POST', '/sessions', { code });
+      if (!link?.pending_state || link.pending_state !== state) throw new Fout('bank', 'Deze koppeling hoort niet bij jouw aanvraag. Begin gewoon opnieuw met je bank koppelen.', 400);
+      let s: Record<string, unknown>;
+      try {
+        s = await eb('POST', '/sessions', { code });
+      } catch (e) {
+        // In de gratis modus van Enable Banking moet de beheerder de rekening eerst toelaten.
+        if (e instanceof Fout && e.code === 'bank' && e.http >= 400 && e.http < 500) throw new Fout('niet-toegelaten', NIET_TOEGELATEN, 400);
+        throw e;
+      }
       const accounts: Account[] = ((s.accounts as Array<Record<string, any>>) || []).map((a) => ({
         uid: String(a.uid),
         iban: String(a.account_id?.iban || ''),
         name: String(a.name || a.product || a.details || ''),
         currency: String(a.currency || 'EUR'),
       }));
-      if (!accounts.length) throw new Fout('bank', 'De bank gaf geen rekeningen door. Kijk of je de rekening ook gekoppeld hebt in het Enable Banking Control Panel.', 400);
+      if (!accounts.length) throw new Fout('niet-toegelaten', NIET_TOEGELATEN, 400);
       // Een oude sessie mag weg.
       if (link?.session_id && link.session_id !== s.session_id) { try { await eb('DELETE', `/sessions/${link.session_id}`); } catch { /* niet erg */ } }
       const access = (s.access as Record<string, unknown>) || {};
       await save({
         session_id: s.session_id,
-        bank: (s.aspsp as Record<string, unknown>)?.name || env('BANK_NAME', 'Crelan'),
+        bank: (s.aspsp as Record<string, unknown>)?.name || link?.bank || env('BANK_NAME', 'Crelan'),
         accounts,
         valid_until: access.valid_until || null,
         pending_state: null,
@@ -211,8 +250,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'fetch') {
-      if (!link?.session_id) throw new Fout('geen-koppeling', 'Crelan is nog niet gekoppeld.', 409);
-      if (link.valid_until && Date.parse(link.valid_until) < Date.now()) throw new Fout('verlopen', 'De toestemming bij de bank is verlopen. Koppel Crelan opnieuw.', 409);
+      if (!link?.session_id) throw new Fout('geen-koppeling', 'Je bank is nog niet gekoppeld.', 409);
+      if (link.valid_until && Date.parse(link.valid_until) < Date.now()) throw new Fout('verlopen', 'De toestemming bij de bank is verlopen. Vernieuw ze even, dat duurt een minuutje.', 409);
       const all = (link.accounts as Account[]) || [];
       const pick = all.filter((a) => !body.account || a.uid === body.account);
       if (!pick.length) throw new Fout('bank', 'Die rekening is niet gekoppeld.', 400);
@@ -256,7 +295,7 @@ Deno.serve(async (req) => {
         }
         out.push({ uid: a.uid, iban: a.iban, name: a.name, from, transactions, balances });
       }
-      return json({ accounts: out, valid_until: link.valid_until });
+      return json({ accounts: out, bank: link.bank, valid_until: link.valid_until });
     }
 
     // Na het importeren: onthouden tot waar we zijn, zodat we de volgende keer niet alles opnieuw ophalen.

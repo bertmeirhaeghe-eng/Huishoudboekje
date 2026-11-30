@@ -575,3 +575,27 @@ details summary { cursor: pointer; }
 .due-list { border: 1.5px dashed var(--line, #d9dee3); background: transparent; box-shadow: none; }
 .entry.due .cat-ico { opacity: 0.75; }
 .amt.muted { font-weight: 600; }
+
+/* Bank koppelen: wizard in drie stappen */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.steps li { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12px; color: var(--muted); position: relative; }
+.steps li:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: var(--line); }
+.steps li.done:not(:last-child)::after { background: var(--green); }
+.steps .dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--muted); font-weight: 700; font-size: 13px; }
+.steps li.now { color: var(--ink); font-weight: 700; }
+.steps li.now .dot { background: var(--green); color: #fff; box-shadow: 0 0 0 4px var(--green-soft); }
+.steps li.done .dot { background: var(--green-soft); color: var(--green); }
+.bank-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.bank-tile { min-height: 96px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; font-size: 14px; font-weight: 600; text-align: center; }
+@media (hover: hover) { .bank-tile:hover { border-color: var(--green); } }
+.bank-tile:active { transform: scale(0.97); }
+.bank-tile.last { border-color: var(--green); background: var(--green-soft); }
+.bank-tile .name { line-height: 1.2; overflow-wrap: anywhere; }
+.bank-logo { display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--line-soft); }
+.bank-logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+.bank-logo.letters { background: var(--blue-soft); color: var(--blue); font-weight: 800; border: 0; }
+.bank-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 15px; line-height: 1.45; }
+.bank-facts li { display: flex; gap: 10px; align-items: flex-start; }
+.bank-facts li > svg { flex: 0 0 auto; margin-top: 2px; color: var(--green); }
+.btn.big { min-height: 58px; font-size: 17px; }
+.ok-notice { background: var(--green-soft); color: var(--green-dark); display: flex; gap: 8px; align-items: flex-start; }

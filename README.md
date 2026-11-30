@@ -113,9 +113,9 @@ Heb je geen Gemini-sleutel maar wel `ANTHROPIC_API_KEY` (van de voorraadfoto), d
 
 Alleen wie aangemeld is in het huishoudboekje kan de functie gebruiken; de sleutel staat nooit in de app zelf. Het blijft een inschatting, geen fiscaal advies.
 
-### Bank automatisch koppelen (Crelan, gratis via Enable Banking)
+### Bank automatisch koppelen (elke Belgische bank, gratis via Enable Banking)
 
-Dan hoef je geen CSV-bestanden meer te downloaden: de app haalt je verrichtingen met één tik bij Crelan op. De app kan alleen **lezen**, nooit geld overschrijven. Wat al in het boekje staat (ook van een vroegere CSV-import of wat je zelf insprak) slaat de app over, net zoals bij een bestand. De echte rekeningstand wordt meteen mee bijgewerkt.
+Dan hoef je geen CSV-bestanden meer te downloaden: de app haalt je verrichtingen met één tik bij je bank op (KBC, Belfius, BNP Paribas Fortis, ING, Argenta, Crelan, ...). De app kan alleen **lezen**, nooit geld overschrijven. Wat al in het boekje staat (ook van een vroegere CSV-import of wat je zelf insprak) slaat de app over, net zoals bij een bestand. De echte rekeningstand wordt meteen mee bijgewerkt.
 
 Enable Banking is gratis zolang je alleen je eigen rekeningen koppelt. Eenmalig instellen (± 15 minuten):
 
@@ -133,13 +133,24 @@ Enable Banking is gratis zolang je alleen je eigen rekeningen koppelt. Eenmalig 
    - `ENABLE_BANKING_PRIVATE_KEY` met de **volledige inhoud** van het `.pem`-bestand (open het met Kladblok, alles kopiëren, ook de lijnen met BEGIN en END)
 5. **Database bijwerken.** Plak `supabase/schema.sql` opnieuw volledig in Supabase › SQL Editor en klik op Run.
 6. **De functie plaatsen.** In Supabase: **Edge Functions › Deploy a new function › Via editor**, naam precies `bank-koppeling`, plak de inhoud van `supabase/functions/bank-koppeling/index.ts` en klik op Deploy.
-7. **Koppelen in de app.** Open de app › **Meer** › **Bankafschrift importeren** › **Crelan koppelen**. Je gaat even naar Crelan om toestemming te geven en komt dan vanzelf terug in de app, met je verrichtingen klaar om te importeren.
+7. **Koppelen in de app.** Open de app › **Meer** › **Bankafschrift importeren**. Een wizard in drie stappen helpt je verder: **1.** kies je bank, **2.** tik op *Ga naar je bank* en geef daar toestemming (itsme of de app van je bank), **3.** je komt vanzelf terug in de app, met je verrichtingen klaar om te importeren.
 
 Daarna is het telkens: **Meer › Bankafschrift importeren › Nieuwe verrichtingen ophalen**.
 
-Ongeveer **elke 6 maanden** vraagt de bank om de toestemming te vernieuwen (een Europese regel). De app zegt het twee weken op voorhand; één tik op *Toestemming vernieuwen* en bevestigen in de Crelan-app volstaat.
+Ongeveer **elke 6 maanden** vraagt de bank om de toestemming te vernieuwen (een Europese regel). De app zegt het twee weken op voorhand; één tik op *Toestemming vernieuwen* en bevestigen in de app van je bank volstaat.
 
 Alleen de eigenaar van het gezin kan de bank koppelen. Het `.pem`-bestand en de toestemming van de bank staan nooit in de app of in de code, alleen in Supabase.
+
+#### Iemand anders laten koppelen
+
+Wie een eigen boekje heeft in jouw app, ziet nooit sleutels of codes: die stappen hierboven doe alleen jij, één keer. In de gratis modus (*Restricted*) moet jij elke nieuwe rekening wel één keer toelaten:
+
+1. Spreek af met de persoon (samen of aan de telefoon), met de gsm met de app van zijn of haar bank bij de hand.
+2. Open je Enable Banking Control Panel (via [enablebanking.com](https://enablebanking.com)), klik bij je app *Huishoudboekje* op **Link accounts** en kies de bank van die persoon.
+3. Die persoon meldt zich aan bij de eigen bank en bevestigt. Klaar, dat duurt ongeveer 5 minuten.
+4. Daarna doet die persoon alles zelf in de app: **Meer › Bankafschrift importeren**, bank kiezen, *Ga naar je bank*.
+
+Is de rekening nog niet toegelaten, dan zegt de app dat in gewone woorden en kan de persoon intussen een bankbestand opladen. Gaan er later veel mensen de app gebruiken, dan kan je bij Enable Banking een betalend contract vragen: dan valt het toelaten weg en hoeft er aan de app niets te veranderen.
 
 ### Klusjes in Google Agenda (gratis)
 
