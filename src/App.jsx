@@ -30,6 +30,7 @@ import { todayISO } from './lib/format.js';
 import { money } from './lib/format.js';
 import { category } from './lib/categories.js';
 import { isChunkError, reloadOnce } from './lib/reload.js';
+import { choreNames } from './lib/chores.js';
 
 const CHART_MONTHS = 6;
 
@@ -170,9 +171,9 @@ function Boekje({ household, onHouseholdChange }) {
       setKitchenTab('menu'); setOpenRecipe(null); setMenuFocus(cmd.date); go('keuken');
       toast(`${cmd.meal} staat op het menu`);
     } else if (cmd.kind === 'klus') {
-      await home.act.addChore({ title: cmd.title, planned_date: cmd.date, planned_time: cmd.time });
+      await home.act.addChore({ title: cmd.title, planned_date: cmd.date, planned_time: cmd.time, assigned_to: cmd.who });
       setListTab('klusjes'); go('lijst');
-      toast(cmd.date ? 'Klusje ingepland' : 'Klusje genoteerd');
+      toast(`${cmd.date ? 'Klusje ingepland' : 'Klusje genoteerd'}${cmd.who ? ` voor ${cmd.who}` : ''}`);
     } else if (cmd.kind === 'agenda') {
       const how = await saveEvent({ title: cmd.title, date: cmd.date, time: cmd.time, who: cmd.who });
       go('agenda');
@@ -241,7 +242,7 @@ function Boekje({ household, onHouseholdChange }) {
   } else if (screen === 'privezaak') {
     content = <TaxHelper onBack={() => go('meer')} onBook={(d) => { setDraft({ type: 'uit', date: todayISO(), ...d }); go('toevoegen'); }} />;
   } else if (screen === 'lijst') {
-    content = <Lists hid={household.id} home={home} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
+    content = <Lists hid={household.id} home={home} members={memberNames} tab={listTab} setTab={setListTab} toast={toast} googleReturn={googleReturn} />;
   } else if (screen === 'keuken') {
     content = <Kitchen home={home} tab={kitchenTab} setTab={setKitchenTab} toast={toast} openRecipe={openRecipe} setOpenRecipe={setOpenRecipe} focusDate={menuFocus} />;
   } else if (screen === 'agenda') {
@@ -310,6 +311,7 @@ function Boekje({ household, onHouseholdChange }) {
           isOwner={isOwner}
           recipes={home.recipes}
           members={memberNames}
+          choreNames={choreNames(memberNames, home.chores)}
           onHome={saveHome}
           onCancel={() => setScreen(beforeVoice)}
           onSave={saveEntries}

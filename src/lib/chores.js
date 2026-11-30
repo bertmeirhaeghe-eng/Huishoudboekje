@@ -14,7 +14,55 @@ export function shiftDay(iso, n) {
 }
 
 // Wat er in de agenda moet komen: wijzigt een van deze, dan moet de agenda mee.
-export const AGENDA_FIELDS = ['title', 'note', 'planned_date', 'planned_time', 'done'];
+export const AGENDA_FIELDS = ['title', 'note', 'planned_date', 'planned_time', 'assigned_to', 'done'];
+
+// ───────────── Voor wie? ─────────────
+
+// Een naam netjes: zonder spaties rond, met hoofdletter, max 40 tekens. Leeg wordt null (= iedereen).
+export function cleanName(name) {
+  const t = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : null;
+}
+
+// Wie kan een klusje krijgen? De mensen van het gezin, plus namen die al eerder gebruikt zijn
+// (bv. de kinderen, die geen eigen account hebben). Elke naam één keer, hoofdletters maken niet uit.
+export function choreNames(members = [], chores = []) {
+  const out = [];
+  const seen = new Set();
+  for (const n of [...members, ...chores.map((c) => c.assigned_to)]) {
+    const name = cleanName(n);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out;
+}
+
+// Alleen de klusjes van één persoon (null = alles). Klusjes zonder naam zijn voor iedereen en blijven staan.
+export function choresFor(chores, who) {
+  if (!who) return chores;
+  const w = who.toLowerCase();
+  return chores.filter((c) => !c.assigned_to || c.assigned_to.toLowerCase() === w);
+}
+
+// Hoeveel open klusjes heeft elke naam? Voor de knopjes bovenaan de lijst.
+export function openCountByName(chores) {
+  const n = {};
+  for (const c of chores) {
+    if (c.done || !c.assigned_to) continue;
+    const k = c.assigned_to.toLowerCase();
+    n[k] = (n[k] || 0) + 1;
+  }
+  return n;
+}
+
+// Een rondje met de eerste letter, altijd dezelfde kleur per naam.
+const NAME_COLORS = ['#2F80ED', '#E67E22', '#27AE60', '#9B51E0', '#EB5757', '#00A3A3', '#C08A00', '#D63384'];
+export function nameColor(name) {
+  let h = 0;
+  for (const ch of String(name || '').toLowerCase()) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return NAME_COLORS[h % NAME_COLORS.length];
+}
 
 // Moet de agenda bijgewerkt worden na deze wijziging?
 export function needsAgenda(before, patch) {
