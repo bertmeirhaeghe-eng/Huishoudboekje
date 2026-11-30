@@ -621,3 +621,16 @@ details summary { cursor: pointer; }
 .brand-ask { border: 1px solid var(--green-soft); }
 .pp-credit { text-align: center; padding: 2px 8px; }
 .pp-credit a { font-weight: 700; }
+
+/* Melding: budget bijna op of overschreden */
+.budget-alert { background: var(--orange-soft); color: var(--orange-ink); border: 1px solid #F6D2B8; border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; animation: alert-in 0.4s ease-out both; }
+@keyframes alert-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.budget-alert .tile-ico { background: #fff; color: var(--orange); }
+.budget-alert.over { background: #FDECEA; color: #7A1A12; border-color: #F5C2BC; }
+.budget-alert.over .tile-ico { color: var(--danger); }
+.budget-alert-row { display: flex; align-items: center; gap: 10px; border: 0; background: rgba(255, 255, 255, 0.7); border-radius: 12px; padding: 8px 10px; text-align: left; min-height: 52px; color: inherit; }
+.budget-alert-row .meter { display: block; margin-top: 6px; background: rgba(0, 0, 0, 0.08); }
+.budget-alert .btn { min-height: 46px; font-size: 15px; }
+.toast.warn { width: min(400px, calc(100vw - 32px)); }
+.toast .tick.warn { background: var(--orange); font-size: 22px; font-weight: 800; }
+.toast .toast-sub { display: block; font-size: 13px; font-weight: 600; color: #FFD9C2; margin-top: 2px; }
