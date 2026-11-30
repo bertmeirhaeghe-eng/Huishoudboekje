@@ -4,6 +4,7 @@
 import { todayISO } from './format.js';
 import { digitize, parseSpeech } from './voice.js';
 import { parseIngredient, sameThing } from './kitchen.js';
+import { parseQuestion } from './questions.js';
 
 const W = (s) => `(?<![a-zà-ÿ])(?:${s})(?![a-zà-ÿ])`;
 const has = (text, s) => new RegExp(W(s)).test(text);
@@ -129,11 +130,15 @@ const MENU_RE = new RegExp(W('(?:week)?menu|(?:eten|koken|maken|bakken)\\s+we|we
 const AGENDA_RE = new RegExp(W('agenda|kalender|afspraak|afspraken|herinner(?:ing)?|plan|inplannen'));
 const EURO_RE = /(?:€|\beuro\b|\beur\b)/;
 
-export function parseCommand(raw, { today = todayISO(), recipes = [], members = [], names = null, allowZaak = true } = {}) {
+export function parseCommand(raw, { today = todayISO(), recipes = [], members = [], names = null, allowZaak = true, book = 'gezin' } = {}) {
   const text = String(raw || '').trim();
   if (!text) return null;
   const lower = digitize(text.toLowerCase().replace(/\s+/g, ' '));
   const euro = EURO_RE.test(lower);
+
+  // Een vraag ("hoeveel gaf ik deze maand uit aan eten?") of "open de grafiek".
+  const question = parseQuestion(lower, { today, book, allowZaak });
+  if (question) return question;
 
   // "Klusje: lamp vervangen in de gang", "zet dakgoot kuisen op de klusjeslijst voor zaterdag"
   if (!euro && KLUS_RE.test(lower)) {
