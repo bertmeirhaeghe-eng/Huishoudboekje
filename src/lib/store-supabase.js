@@ -232,7 +232,7 @@ export function createSupabaseStore(url, anonKey) {
     // Klusjes: zonder de grote foto (die halen we pas op als je een klusje opent).
     async listChores(hid) {
       return must(await sb.from('chores')
-        .select('id, household_id, title, note, thumb, planned_date, planned_time, done, done_at, gcal_event_id, gcal_dirty, created_at')
+        .select('id, household_id, title, note, thumb, planned_date, planned_time, assigned_to, done, done_at, gcal_event_id, gcal_dirty, created_at')
         .eq('household_id', hid).limit(2000));
     },
     async chorePhoto(id) {
@@ -347,6 +347,7 @@ function translate(msg) {
   if (/photo albums: invalid link/i.test(m)) return 'Dat is geen link naar een gedeeld Google Foto\'s-album. Die begint met https://photos.app.goo.gl/ of https://photos.google.com/share/.';
   if (/function .*(calendar_ics|has_calendar|set_calendar_url).* does not exist|Could not find the function/i.test(m)) return 'De database mist nog de agenda-functies. Voer schema.sql opnieuw uit in Supabase.';
   if (/invite code/i.test(m)) return 'Die uitnodigingscode bestaat niet.';
+  if (/assigned_to/i.test(m)) return 'De database mist nog de kolom om klusjes aan iemand te geven. Voer schema.sql opnieuw uit in Supabase.';
   if (/chores/i.test(m) && /does not exist|Could not find the table|schema cache/i.test(m)) return 'De database mist nog de tabel voor klusjes. Voer schema.sql opnieuw uit in Supabase.';
   if (/chores_photo_check|chores_thumb_check/i.test(m)) return 'Deze foto is te groot. Probeer een andere.';
   if (/'(brand|image_url)' column/i.test(m)) return 'De database mist nog de kolom voor merken. Voer schema.sql opnieuw uit in Supabase.';

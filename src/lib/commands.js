@@ -103,7 +103,7 @@ export function splitItems(text) {
 // ───────────── Klusjes ─────────────
 
 const KLUS_RE = new RegExp(W('klus(?:je|jes|sen)?|klusjeslijst(?:je)?|klussenlijst(?:je)?'));
-const KLUS_EDGE = new Set(['zet', 'zetten', 'voeg', 'toe', 'toevoegen', 'op', 'aan', 'bij', 'in', 'de', 'het', 'mijn', 'onze', 'ons', 'een', 'nieuw', 'nieuwe', 'er', 'nog', 'ook', 'moet', 'moeten', 'gebeuren', 'gedaan', 'worden', 'we', 'wij', 'ik', 'plan', 'inplannen', 'noteer', 'noteren', 'lijst', 'lijstje', 'om', 'uur', 'graag', 'is', 'dat', 'die', 'voor', 'en']);
+const KLUS_EDGE = new Set(['zet', 'zetten', 'voeg', 'toe', 'toevoegen', 'op', 'aan', 'bij', 'in', 'de', 'het', 'mijn', 'onze', 'ons', 'een', 'nieuw', 'nieuwe', 'er', 'nog', 'ook', 'moet', 'moeten', 'gebeuren', 'gedaan', 'worden', 'we', 'wij', 'ik', 'plan', 'inplannen', 'noteer', 'noteren', 'lijst', 'lijstje', 'om', 'uur', 'graag', 'is', 'dat', 'die', 'voor', 'en', 'geef', 'geven']);
 
 function choreTitle(lower, ...matches) {
   let t = cutOut(lower, ...matches).replace(new RegExp(KLUS_RE.source, 'g'), ' ');
@@ -113,11 +113,23 @@ function choreTitle(lower, ...matches) {
   return words.join(' ');
 }
 
+// "klusje voor Lies: gras maaien", "geef het klusje vuilbakken aan Lies", "Lies moet de vaatwasser leegmaken (klusje)".
+// Alleen met "voor", "aan" of "moet" erbij, zodat "fiets van Lies maken" gewoon een klusje voor iedereen blijft.
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function choreWho(lower, names) {
+  for (const name of [...names].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    const n = esc(name.toLowerCase());
+    const m = lower.match(new RegExp(W(`(?:voor|aan)\\s+${n}`))) || lower.match(new RegExp(W(`${n}\\s+moet`)));
+    if (m) return { name, match: m };
+  }
+  return null;
+}
+
 const MENU_RE = new RegExp(W('(?:week)?menu|(?:eten|koken|maken|bakken)\\s+we|we\\s+(?:eten|koken|maken)|gaan\\s+we\\s+(?:eten|koken)|wat\\s+eten\\s+we'));
 const AGENDA_RE = new RegExp(W('agenda|kalender|afspraak|afspraken|herinner(?:ing)?|plan|inplannen'));
 const EURO_RE = /(?:€|\beuro\b|\beur\b)/;
 
-export function parseCommand(raw, { today = todayISO(), recipes = [], members = [], allowZaak = true } = {}) {
+export function parseCommand(raw, { today = todayISO(), recipes = [], members = [], names = null, allowZaak = true } = {}) {
   const text = String(raw || '').trim();
   if (!text) return null;
   const lower = digitize(text.toLowerCase().replace(/\s+/g, ' '));
@@ -127,8 +139,9 @@ export function parseCommand(raw, { today = todayISO(), recipes = [], members = 
   if (!euro && KLUS_RE.test(lower)) {
     const d = findFutureDate(lower, today);
     const time = d.date ? findTime(lower) : null;
-    const title = choreTitle(lower, d.match, time?.match);
-    if (title) return { kind: 'klus', title: cap(title), date: d.date, time: time?.time || null, text };
+    const who = choreWho(lower, names || members);
+    const title = choreTitle(lower, d.match, time?.match, who?.match);
+    if (title) return { kind: 'klus', title: cap(title), date: d.date, time: time?.time || null, who: who?.name || null, text };
   }
 
   // "De melk is op", "we hebben geen eieren meer"

@@ -95,10 +95,10 @@ function plusHour(time: string) {
   return { time: `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, nextDay: t >= 1440 };
 }
 
-type Chore = { id: string; household_id: string; title: string; note: string | null; planned_date: string | null; planned_time: string | null; done: boolean; gcal_event_id: string | null; gcal_calendar_id: string | null };
+type Chore = { id: string; household_id: string; title: string; note: string | null; planned_date: string | null; planned_time: string | null; assigned_to?: string | null; done: boolean; gcal_event_id: string | null; gcal_calendar_id: string | null };
 
 function eventFor(c: Chore) {
-  const summary = `${c.done ? '✓ ' : ''}Klusje: ${c.title}`;
+  const summary = `${c.done ? '✓ ' : ''}Klusje: ${c.title}${c.assigned_to ? ` (${c.assigned_to})` : ''}`;
   const description = [c.note, 'Uit de klusjeslijst van het huishoudboekje.'].filter(Boolean).join('\n\n');
   const base = { summary, description, status: 'confirmed', extendedProperties: { private: { klusje: c.id } } };
   if (!c.planned_time) return { ...base, start: { date: c.planned_date }, end: { date: addDays(c.planned_date!, 1) } };
@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
     if (action === 'sync') {
       // Alle klusjes die gewijzigd zijn sinds de laatste keer (of de gevraagde).
       const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).map(String).slice(0, 100) : null;
-      let q = admin.from('chores').select('id, household_id, title, note, planned_date, planned_time, done, gcal_event_id, gcal_calendar_id').eq('household_id', hid);
+      let q = admin.from('chores').select('id, household_id, title, note, planned_date, planned_time, assigned_to, done, gcal_event_id, gcal_calendar_id').eq('household_id', hid);
       q = ids && ids.length ? q.in('id', ids) : q.eq('gcal_dirty', true);
       const { data: rows, error } = await q.limit(100);
       if (error) {

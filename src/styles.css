@@ -621,3 +621,9 @@ details summary { cursor: pointer; }
 .brand-ask { border: 1px solid var(--green-soft); }
 .pp-credit { text-align: center; padding: 2px 8px; }
 .pp-credit a { font-weight: 700; }
+
+/* Klusjes: voor wie? */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; color: #fff; font-weight: 800; line-height: 1; }
+.chore-sub .who { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+.who-filter .pill { padding-left: 8px; }
+.who-filter .pill .muted { font-weight: 600; }

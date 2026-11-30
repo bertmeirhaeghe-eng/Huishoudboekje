@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCommand } from '../src/lib/commands.js';
-import { agendaState, choreDay, groupChores, needsAgenda, quickDates } from '../src/lib/chores.js';
+import { agendaState, choreDay, choreNames, choresFor, cleanName, groupChores, nameColor, needsAgenda, openCountByName, quickDates } from '../src/lib/chores.js';
 
 const T = '2026-11-20'; // vrijdag
 const cmd = (t) => parseCommand(t, { today: T, recipes: [], members: ['Bert'] });
@@ -66,4 +66,52 @@ test('staat het in de agenda', () => {
   assert.equal(agendaState({ planned_date: '2026-11-22' }, false), 'niet-gekoppeld');
   assert.equal(agendaState({ planned_date: '2026-11-22', gcal_dirty: true, gcal_event_id: 'x' }, true), 'bezig');
   assert.equal(agendaState({ planned_date: '2026-11-22', gcal_dirty: false, gcal_event_id: 'x' }, true), 'ok');
+});
+
+// ───────────── Voor wie? ─────────────
+
+test('klusje inspreken voor iemand', () => {
+  const k = (t) => parseCommand(t, { today: T, members: ['Bert'], names: ['Bert', 'Lies'] });
+  const a = k('Klusje voor Lies: vuilbakken buitenzetten');
+  assert.deepEqual([a.kind, a.title, a.who], ['klus', 'Vuilbakken buitenzetten', 'Lies']);
+  const b = k('geef het klusje gras maaien aan Bert op zaterdag');
+  assert.deepEqual([b.title, b.who, b.date], ['Gras maaien', 'Bert', '2026-11-21']);
+  const c = k('Lies moet de vaatwasser leegmaken, zet het op de klusjeslijst');
+  assert.deepEqual([c.title, c.who], ['Vaatwasser leegmaken', 'Lies']);
+  // Zonder "voor", "aan" of "moet" is het een klusje voor iedereen.
+  const d = k('klusje fiets van Lies maken');
+  assert.deepEqual([d.title, d.who], ['Fiets van lies maken', null]);
+  assert.equal(cmd('Klusje: lamp vervangen').who, null);
+});
+
+test('namen voor klusjes: gezin plus eerder gebruikte namen, elk één keer', () => {
+  assert.equal(cleanName('  lies  '), 'Lies');
+  assert.equal(cleanName('   '), null);
+  assert.equal(cleanName(null), null);
+  assert.equal(cleanName('x'.repeat(50)).length, 40);
+  const chores = [{ assigned_to: 'Lotte' }, { assigned_to: 'bert' }, { assigned_to: null }, { assigned_to: 'Lotte' }];
+  assert.deepEqual(choreNames(['Bert', 'Lies', ''], chores), ['Bert', 'Lies', 'Lotte']);
+});
+
+test('klusjes van één persoon tonen, die voor iedereen blijven staan', () => {
+  const list = [
+    { id: 1, assigned_to: 'Lies', done: false },
+    { id: 2, assigned_to: null, done: false },
+    { id: 3, assigned_to: 'Bert', done: false },
+    { id: 4, assigned_to: 'lies', done: true },
+  ];
+  assert.deepEqual(choresFor(list, 'Lies').map((c) => c.id), [1, 2, 4]);
+  assert.equal(choresFor(list, null).length, 4);
+  assert.deepEqual(openCountByName(list), { lies: 1, bert: 1 });
+});
+
+test('elke naam altijd dezelfde kleur', () => {
+  assert.equal(nameColor('Lies'), nameColor('lies'));
+  assert.match(nameColor('Bert'), /^#[0-9A-F]{6}$/);
+});
+
+test('een andere persoon kiezen past de agenda aan', () => {
+  const c = { title: 'A', planned_date: '2026-11-21', gcal_event_id: 'e1', assigned_to: null };
+  assert.equal(needsAgenda(c, { assigned_to: 'Lies' }), true);
+  assert.equal(needsAgenda({ ...c, planned_date: null, gcal_event_id: null }, { assigned_to: 'Lies' }), false);
 });

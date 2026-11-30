@@ -10,7 +10,7 @@ const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.we
 const EXAMPLES = ['25 euro tanken', 'Gisteren 64,30 bij Delhaize', 'Melk, eieren en brood op de lijst', 'De koffie is op', 'Vrijdag eten we lasagne', 'Zaterdag om 10 uur zwemles', 'Klusje: lamp vervangen in de gang'];
 const DAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 
-export default function Voice({ isOwner, recipes = [], members = [], onCancel, onSave, onEdit, onHome }) {
+export default function Voice({ isOwner, recipes = [], members = [], choreNames = [], onCancel, onSave, onEdit, onHome }) {
   const [phase, setPhase] = useState(SR ? 'luisteren' : 'typen'); // luisteren | begrepen | typen | fout
   const [heard, setHeard] = useState('');
   const [items, setItems] = useState([]);
@@ -27,7 +27,7 @@ export default function Voice({ isOwner, recipes = [], members = [], onCancel, o
   }
 
   function understand(text) {
-    const c = parseCommand(text, { allowZaak: isOwner, recipes, members });
+    const c = parseCommand(text, { allowZaak: isOwner, recipes, members, names: choreNames });
     setHeard(text);
     setCmd(c);
     setItems(c?.kind === 'geld' ? c.items : []);
@@ -139,7 +139,7 @@ export default function Voice({ isOwner, recipes = [], members = [], onCancel, o
           <div className="stack stagger" style={{ gap: 10 }}>
             {isMoney
               ? items.map((it, i) => <Understood key={i} item={it} onEdit={() => onEdit(it)} />)
-              : <HomeCard cmd={cmd} setCmd={setCmd} recipes={recipes} />}
+              : <HomeCard cmd={cmd} setCmd={setCmd} recipes={recipes} names={choreNames} />}
           </div>
           {error && <div className="error">{error}</div>}
           <div className="grow" />
@@ -193,7 +193,7 @@ const KIND = {
   klus: { label: 'Klusjes', icon: 'tool', color: 'var(--orange)' },
 };
 
-function HomeCard({ cmd, setCmd, recipes }) {
+function HomeCard({ cmd, setCmd, recipes, names = [] }) {
   const k = KIND[cmd.kind];
   const set = (patch) => setCmd({ ...cmd, ...patch });
   return (
@@ -233,6 +233,12 @@ function HomeCard({ cmd, setCmd, recipes }) {
             <input className="input grow" type="date" value={cmd.date || ''} onChange={(e) => set({ date: e.target.value || null, ...(e.target.value ? {} : { time: null }) })} aria-label="Dag (mag leeg)" />
             {cmd.date && <input className="input" style={{ width: 120 }} type="time" value={cmd.time || ''} onChange={(e) => set({ time: e.target.value || null })} aria-label="Uur" />}
           </div>
+          {names.length > 0 && (
+            <div className="chips-wrap" role="group" aria-label="Voor wie?">
+              <button className="pill" aria-pressed={!cmd.who} onClick={() => set({ who: null })}>Iedereen</button>
+              {names.map((n) => <button key={n} className="pill" aria-pressed={cmd.who === n} onClick={() => set({ who: cmd.who === n ? null : n })}>{n}</button>)}
+            </div>
+          )}
           <span className="tiny muted">{cmd.date ? `Ingepland op ${DAYS[new Date(cmd.date + 'T12:00:00').getDay()]}${cmd.time ? ` om ${cmd.time}` : ''}, dan komt het ook in de agenda` : 'Nog zonder datum: je kan het later inplannen'}</span>
         </div>
       )}

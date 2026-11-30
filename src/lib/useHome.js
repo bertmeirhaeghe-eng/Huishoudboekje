@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { store } from './store.js';
 import { findInPantry, sameThing, slotOf } from './kitchen.js';
-import { needsAgenda } from './chores.js';
+import { cleanName, needsAgenda } from './chores.js';
 
 const TABLES = ['shopping_items', 'pantry_items', 'recipes', 'menu_days'];
 const EMPTY = { shopping: [], pantry: [], recipes: [], menu: [], chores: [] };
@@ -116,6 +116,7 @@ export function useHome(hid) {
       const before = chore(id);
       const p = { ...patch };
       if ('planned_date' in p && !p.planned_date) { p.planned_date = null; p.planned_time = null; }
+      if ('assigned_to' in p) p.assigned_to = cleanName(p.assigned_to);
       if ('done' in p) p.done_at = p.done ? new Date().toISOString() : null;
       const agendaToo = needsAgenda(before, p);
       if (agendaToo) p.gcal_dirty = true;
@@ -144,7 +145,7 @@ export function useHome(hid) {
       },
       setAgenda,
 
-      async addChore({ title, note = null, thumb = null, photo = null, planned_date = null, planned_time = null }) {
+      async addChore({ title, note = null, thumb = null, photo = null, planned_date = null, planned_time = null, assigned_to = null }) {
         const t = String(title || '').trim().slice(0, 120);
         if (!t) return null;
         const row = {
@@ -154,6 +155,7 @@ export function useHome(hid) {
           thumb, photo,
           planned_date: planned_date || null,
           planned_time: planned_date && planned_time ? planned_time : null,
+          assigned_to: cleanName(assigned_to),
           done: false,
           gcal_dirty: Boolean(planned_date),
         };

@@ -395,6 +395,8 @@ create table if not exists public.chores (
   created_at timestamptz not null default now()
 );
 create index if not exists chores_household on public.chores (household_id);
+-- Voor wie is het klusje? Een naam (bv. "Lies"), of leeg voor iedereen.
+alter table public.chores add column if not exists assigned_to text check (assigned_to is null or char_length(assigned_to) between 1 and 40);
 
 alter table public.chores enable row level security;
 drop policy if exists "gezin klusjes" on public.chores;

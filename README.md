@@ -41,10 +41,10 @@ Open het adres in **Chrome** op Android, tik op de drie puntjes › **App instal
 - **Recepten**: neem een foto van een recept. De telefoon leest de tekst zelf (gratis, zonder account). Bij elk recept zie je wat je in huis hebt en wat je moet kopen.
 - **Weekmenu**: kies per dag een recept of typ een maaltijd. Eén knop zet alles wat ontbreekt voor de week op de lijst.
 - **Agenda**: werkt met je Google Agenda.
-- **Klusjes** (onder Lijst): zie je iets dat moet gebeuren, typ het of neem er een foto van. Later geef je het een datum; dan komt het vanzelf in jullie Google Agenda, en verschuift het daar mee als je de datum wijzigt. Datum weg of klusje verwijderd? Dan verdwijnt het ook uit de agenda. Afgevinkt? Dan krijgt het in de agenda een ✓.
+- **Klusjes** (onder Lijst): zie je iets dat moet gebeuren, typ het of neem er een foto van. Later geef je het een datum; dan komt het vanzelf in jullie Google Agenda, en verschuift het daar mee als je de datum wijzigt. Datum weg of klusje verwijderd? Dan verdwijnt het ook uit de agenda. Afgevinkt? Dan krijgt het in de agenda een ✓. Bij **Voor wie?** geef je een klusje aan iemand: iemand van het gezin, of een andere naam (bv. een kind zonder eigen account). De naam staat dan bij het klusje in de lijst en in de agenda, en met de knopjes bovenaan zie je alleen de klusjes van één persoon.
 - **Privé of zaak?**: vuistregels voor aankopen via de vennootschap (onder Meer). Indicatief, geen fiscaal advies.
 
-Met de microfoon kan je zeggen: "melk en eieren op de lijst", "de koffie is op", "vrijdag eten we lasagne", "zaterdag om 10 uur zwemles" of "klusje: lamp vervangen in de gang" (met "zaterdag" erbij is het meteen ingepland).
+Met de microfoon kan je zeggen: "melk en eieren op de lijst", "de koffie is op", "vrijdag eten we lasagne", "zaterdag om 10 uur zwemles" of "klusje: lamp vervangen in de gang" of "klusje voor Lotte: kamer opruimen" (met "zaterdag" erbij is het meteen ingepland).
 
 ### Echte rekeningstand
 
