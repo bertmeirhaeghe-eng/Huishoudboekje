@@ -419,6 +419,29 @@ alter table public.google_links enable row level security;
 -- Bewust geen policies: rechtstreeks lezen of schrijven kan niet.
 revoke all on public.google_links from anon, authenticated;
 
+-- ───────────── Wenslijst ─────────────
+-- Per persoon (gewoon een naam, bv. "Oma" of "Jonas") wat die leuk vindt als cadeau.
+
+create table if not exists public.wishes (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households(id) on delete cascade,
+  person text not null check (char_length(person) between 1 and 40),
+  title text not null check (char_length(title) between 1 and 120),
+  note text check (note is null or char_length(note) <= 1000),
+  link text check (link is null or (char_length(link) <= 500 and link ~* '^https?://')),
+  price_cents integer check (price_cents is null or price_cents between 0 and 100000000),
+  bought boolean not null default false,
+  bought_at timestamptz,
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists wishes_household on public.wishes (household_id);
+
+alter table public.wishes enable row level security;
+drop policy if exists "gezin wensen" on public.wishes;
+create policy "gezin wensen" on public.wishes
+  for all to authenticated using (public.is_member(household_id)) with check (public.is_member(household_id));
+
 -- ───────────── Gezin aanmaken en aansluiten ─────────────
 
 create or replace function public.create_household(p_name text, p_display_name text) returns uuid
@@ -490,4 +513,5 @@ begin
   begin alter publication supabase_realtime add table public.menu_days; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.chores; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.savings_goals; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.wishes; exception when duplicate_object then null; end;
 end $$;

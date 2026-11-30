@@ -42,6 +42,7 @@ Open het adres in **Chrome** op Android, tik op de drie puntjes › **App instal
 - **Weekmenu**: kies per dag een recept of typ een maaltijd. Eén knop zet alles wat ontbreekt voor de week op de lijst.
 - **Agenda**: werkt met je Google Agenda.
 - **Klusjes** (onder Lijst): zie je iets dat moet gebeuren, typ het of neem er een foto van. Later geef je het een datum; dan komt het vanzelf in jullie Google Agenda, en verschuift het daar mee als je de datum wijzigt. Datum weg of klusje verwijderd? Dan verdwijnt het ook uit de agenda. Afgevinkt? Dan krijgt het in de agenda een ✓. Bij **Voor wie?** geef je een klusje aan iemand: iemand van het gezin, of een andere naam (bv. een kind zonder eigen account). De naam staat dan bij het klusje in de lijst en in de agenda, en met de knopjes bovenaan zie je alleen de klusjes van één persoon.
+- **Wenslijst** (onder Lijst > Wensen): noteer doorheen het jaar per persoon wat die leuk vindt als cadeau, met een prijs, een link of uitleg (bv. maat of kleur) als je wil. Vink af wat gekocht is; dat wordt verborgen zodat niemand per ongeluk zijn verrassing ziet.
 - **Privé of zaak?**: vuistregels voor aankopen via de vennootschap (onder Meer). Indicatief, geen fiscaal advies.
 
 Met de microfoon kan je zeggen: "melk en eieren op de lijst", "de koffie is op", "vrijdag eten we lasagne", "zaterdag om 10 uur zwemles" of "klusje: lamp vervangen in de gang" of "klusje voor Lotte: kamer opruimen" (met "zaterdag" erbij is het meteen ingepland).

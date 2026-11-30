@@ -362,7 +362,7 @@ function saveLocalStores(hid, stores) {
   try { const all = JSON.parse(localStorage.getItem(STORES_KEY) || '{}') || {}; all[hid] = stores; localStorage.setItem(STORES_KEY, JSON.stringify(all)); } catch {}
 }
 
-const HOME_TABLES = ['shopping_items', 'pantry_items', 'recipes', 'menu_days', 'chores'];
+const HOME_TABLES = ['shopping_items', 'pantry_items', 'recipes', 'menu_days', 'chores', 'wishes'];
 function check(table) {
   if (!HOME_TABLES.includes(table)) throw new Error('Onbekende lijst: ' + table);
 }
