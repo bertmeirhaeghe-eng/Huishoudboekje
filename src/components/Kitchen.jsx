@@ -244,6 +244,20 @@ function RecipeView({ home, recipe, toast, onBack, onEdit }) {
     }
   }
   const toBuy = checked.filter((i) => i.state === 'kopen' || i.state === 'bijna');
+  const [adding, setAdding] = useState(null);
+
+  // Eén ingrediënt op de lijst zetten, met de hoeveelheid voor het gekozen aantal personen.
+  async function buyOne(i, k) {
+    setAdding(k);
+    try {
+      const n = await home.act.addShopping([{ name: i.name, qty: i.qty }], recipe.title);
+      toast(n ? `${i.name.charAt(0).toUpperCase() + i.name.slice(1)} staat op de lijst` : 'Stond al op de lijst');
+    } catch {
+      toast('Dat lukte niet, probeer opnieuw');
+    } finally {
+      setAdding(null);
+    }
+  }
 
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
@@ -290,7 +304,13 @@ function RecipeView({ home, recipe, toast, onBack, onEdit }) {
             <div key={k} className={'ing ' + STATE[i.state].cls}>
               <span className="ing-ico"><Icon name={STATE[i.state].icon} size={16} stroke={2.4} /></span>
               <span className="grow">{i.qty && <b>{i.qty} </b>}{i.name}{i.note ? <span className="muted">, {i.note}</span> : null}</span>
-              <span className="tiny bold">{STATE[i.state].label}</span>
+              {i.state === 'kopen' || i.state === 'bijna'
+                ? (
+                  <button className="ing-buy tiny bold" disabled={adding === k} onClick={() => buyOne(i, k)} aria-label={`${i.name} op de boodschappenlijst zetten`}>
+                    <Icon name="plus" size={14} stroke={2.6} /> {STATE[i.state].label}
+                  </button>
+                )
+                : <span className="tiny bold">{STATE[i.state].label}</span>}
             </div>
           ))}
         </div>
