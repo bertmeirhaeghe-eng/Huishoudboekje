@@ -10,6 +10,8 @@ import { categoriesFor, category } from '../lib/categories.js';
 import { dayLabel, longToday, monthKey, monthLabel, money, parseAmount, todayISO } from '../lib/format.js';
 import { budgetMonth, budgetRows, groupByDate, perMonth, summarize, totalsByCategory } from '../lib/stats.js';
 import { expectedPayments, getHidden, saveHidden } from '../lib/recurring.js';
+import { BIJNA, budgetAlerts } from '../lib/budgetalert.js';
+import BudgetAlert from './BudgetAlert.jsx';
 
 export default function Overview({ household, isOwner, book, setBook, month, setMonth, period = 'maand', setPeriod, entries, chartEntries, months, earlyDays = 0, budgets, account = null, onSaveBalance, onDelete, onChangeCategory, onOpenChart, onOpenBudgets, onOpenInsights, today = {}, onOpenList, onOpenMenu, onOpenTax }) {
   const [open, setOpen] = useState(null);
@@ -53,6 +55,8 @@ export default function Overview({ household, isOwner, book, setBook, month, set
   const dueList = due.pending.filter((p) => !filterOn || p.category === catFilter);
   // Saldo van deze maand (in min uit) min wat er nog moet komen.
   const afterDue = sum.balance - due.total;
+  // Melding als een budget deze maand bijna op of overschreden is.
+  const alerts = useMemo(() => (thisMonth ? budgetAlerts(sum.byCategory, budgets) : []), [thisMonth, sum, budgets]);
   const spentRatio = sum.income > 0 ? Math.min(1, sum.expense / sum.income) : sum.expense > 0 ? 1 : 0;
 
   return (
@@ -90,6 +94,13 @@ export default function Overview({ household, isOwner, book, setBook, month, set
       )}
 
       <MonthSwitcher month={month} setMonth={setMonth} period={period} setPeriod={setPeriod} />
+
+      <BudgetAlert
+        alerts={alerts}
+        storeId={`${household.id}-${book}-${month}`}
+        onPick={(id) => { setCatFilter(id); setKind('uit'); document.getElementById('boekingen')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+        onOpenBudgets={onOpenBudgets}
+      />
 
       <div className="two-col">
         <div className="stack">
@@ -178,7 +189,7 @@ export default function Overview({ household, isOwner, book, setBook, month, set
                   <span className="row" style={{ gap: 10 }}><CatIcon id={r.id} size={18} /><span className="bold">{category(r.id).name}</span></span>
                   <span className="muted">{money(r.used, { round: true })}{r.max ? ` van ${money(r.max, { round: true })}` : ''}</span>
                 </div>
-                <div className={'meter' + (r.ratio > 1 ? ' over' : r.ratio > 0.9 ? ' warn' : '')}>
+                <div className={'meter' + (r.ratio > 1 ? ' over' : r.ratio >= BIJNA ? ' warn' : '')}>
                   <span style={{ width: `${Math.min(100, Math.round((r.ratio ?? 0) * 100))}%` }} />
                 </div>
               </div>
@@ -190,7 +201,7 @@ export default function Overview({ household, isOwner, book, setBook, month, set
         {jaar ? (
           <YearDetail series={series} entries={entries} sum={sum} year={year} onPickMonth={(m) => { setMonth(m); setPeriod('maand'); }} keyBase={book + month} />
         ) : (
-        <section className="stack" style={{ gap: 10 }}>
+        <section className="stack" style={{ gap: 10 }} id="boekingen">
           <h2>Boekingen</h2>
           <div className="seg" role="group" aria-label="Soort boekingen">
             <button aria-pressed={kind === 'uit'} onClick={() => setKind('uit')}>Uitgaven · {money(sum.expense, { round: true })}</button>

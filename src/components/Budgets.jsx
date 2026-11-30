@@ -12,7 +12,7 @@ export default function Budgets({ household, book, month, setMonth, budgets, ent
   return (
     <div className="stack">
       <h1>Budgetten {book === 'zaak' ? '(zaak)' : ''}</h1>
-      <p className="small muted" style={{ margin: 0 }}>Een bedrag per maand per categorie. Laat leeg als je geen budget wil. Totaal: <b>{money(total)}</b> per maand.</p>
+      <p className="small muted" style={{ margin: 0 }}>Een bedrag per maand per categorie. Laat leeg als je geen budget wil. Totaal: <b>{money(total)}</b> per maand. Vanaf 80% krijg je een melding.</p>
       <MonthSwitcher month={month} setMonth={setMonth} />
       <div className="card list">
         {categoriesFor(book, 'uit').map((c) => (
@@ -47,7 +47,7 @@ function BudgetRow({ hid, book, cat, value, used, onChange }) {
       <CatIcon id={cat.id} />
       <label className="grow" htmlFor={'b-' + cat.id}>
         <span style={{ display: 'block', fontWeight: 600 }}>{cat.name}</span>
-        <span className="tiny muted" style={{ color: ratio > 1 ? 'var(--danger)' : undefined }}>
+        <span className="tiny muted" style={{ color: ratio > 1 ? 'var(--danger)' : ratio >= 0.8 ? 'var(--orange)' : undefined }}>
           {state || `${money(used)} uitgegeven`}
         </span>
       </label>

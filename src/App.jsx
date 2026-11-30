@@ -20,7 +20,8 @@ import Cleanup from './components/Cleanup.jsx';
 import Board from './components/Board.jsx';
 import Insights from './components/Insights.jsx';
 import { useHome } from './lib/useHome.js';
-import { accountBalance, budgetMonth, inPeriod } from './lib/stats.js';
+import { accountBalance, budgetMonth, inPeriod, summarize } from './lib/stats.js';
+import { alertText, crossedAlerts } from './lib/budgetalert.js';
 import { getEarlyDays, setEarlyDays as saveEarlyDays } from './lib/prefs.js';
 import { addDays, mealFor } from './lib/kitchen.js';
 import { startsOnBoard } from './lib/prefs.js';
@@ -168,6 +169,14 @@ function Boekje({ household, onHouseholdChange }) {
   }
 
   async function saveEntries(list) {
+    // Hoe stonden de budgetten van die maand ervoor? Dan zien we straks of er een grens overschreden is.
+    const last0 = list[list.length - 1];
+    const alertMonth = budgetMonth(last0, earlyDays);
+    const spent = (extra = []) => summarize([...entries, ...extra].filter((e) => e.book === last0.book && budgetMonth(e, earlyDays) === alertMonth)).byCategory;
+    const before = spent();
+    const after = spent(list);
+    const limits = Object.fromEntries(budgets.filter((b) => b.book === last0.book).map((b) => [b.category, b.amount_cents]));
+    const crossed = alertMonth === monthKey() && months.includes(alertMonth) ? crossedAlerts(before, after, limits) : [];
     for (const entry of list) await store.addEntry({ ...entry, household_id: household.id });
     const last = list[list.length - 1];
     if (last.book !== book) setBook(last.book);
@@ -179,7 +188,8 @@ function Boekje({ household, onHouseholdChange }) {
     const text = list.length > 1
       ? `${list.length} boekingen bewaard`
       : `${last.type === 'in' ? '+' : '−'} ${money(last.amount_cents)} ${category(last.category).name} bewaard`;
-    setParty({ text, id: Date.now() });
+    const warn = crossed.map((a) => alertText(a, category(a.id).name, money)).join(' · ');
+    setParty({ text, warn, id: Date.now() });
   }
 
   const common = { household, book, month, setMonth };
@@ -290,7 +300,7 @@ function Boekje({ household, onHouseholdChange }) {
           onEdit={(item) => { setDraft(item); go('toevoegen'); }}
         />
       )}
-      {party && <Celebrate key={party.id} text={party.text} onDone={() => setParty(null)} />}
+      {party && <Celebrate key={party.id} text={party.text} warn={party.warn} onDone={() => setParty(null)} />}
     </div>
   );
 }
