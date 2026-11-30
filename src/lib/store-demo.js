@@ -103,6 +103,19 @@ export const demoStore = {
     if (cents > 0) d.budgets.push({ household_id: hid, book, category, amount_cents: cents });
     save(d);
   },
+  async listGoals() { return db().goals || []; },
+  async saveGoal(goal) {
+    const d = db();
+    const row = { created_at: new Date().toISOString(), ...goal, id: goal.id || uid(), updated_at: new Date().toISOString() };
+    d.goals = [...(d.goals || []).filter((g) => g.id !== row.id), row];
+    save(d);
+    return row;
+  },
+  async deleteGoal(id) {
+    const d = db();
+    d.goals = (d.goals || []).filter((g) => g.id !== id);
+    save(d);
+  },
   async listRows(table) { return (db().rows || {})[table] || []; },
   async addRows(table, rows) {
     const d = db();
