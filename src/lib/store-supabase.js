@@ -231,7 +231,7 @@ export function createSupabaseStore(url, anonKey) {
     },
 
     // Bank rechtstreeks (Supabase-functie "bank-koppeling", via Enable Banking). Alleen lezen.
-    // action: status | start | finish | fetch | saved | unlink. Een fout heeft .code (bv. 'verlopen', 'niet-ingesteld').
+    // action: status | banks | start | finish | fetch | saved | auto-instellen | unlink. Een fout heeft .code (bv. 'verlopen', 'niet-ingesteld').
     async bank(action, body = {}) {
       const { data, error } = await sb.functions.invoke(BANK_FUNCTION, { body: { action, ...body } });
       if (!error) return data;

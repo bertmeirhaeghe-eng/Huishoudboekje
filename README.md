@@ -179,6 +179,22 @@ Ongeveer **elke 6 maanden** vraagt de bank om de toestemming te vernieuwen (een 
 
 Alleen de eigenaar van het gezin kan de bank koppelen. Het `.pem`-bestand en de toestemming van de bank staan nooit in de app of in de code, alleen in Supabase.
 
+#### Automatisch importeren (7u, 12u en 19u)
+
+Is de bank gekoppeld, dan haalt de app de nieuwe verrichtingen drie keer per dag zelf op en zet ze in het boekje, ook als niemand de app open heeft: om **7u, 12u en 19u** (Belgische tijd, ook in de zomer). Dezelfde regels als bij het importeren met de hand: wat er al staat (een vorige import, een CSV-bestand of iets wat je zelf insprak) slaat de app over, de categorie wordt op dezelfde manier gekozen en de echte rekeningstand wordt bijgewerkt. Verrichtingen die de bank nog niet geboekt heeft, komen de keer erna mee.
+
+Eenmalig instellen (± 2 minuten):
+
+1. **Database bijwerken.** Plak `supabase/schema.sql` opnieuw volledig in Supabase › SQL Editor en klik op Run. Dat maakt ook de geplande taak (`bank-automatisch-importeren`, te zien onder **Integrations › Cron**).
+2. **De functie opnieuw plaatsen.** Edge Functions › `bank-koppeling` › tab *Code*: alles vervangen door `supabase/functions/bank-koppeling/index.ts` en Deploy.
+3. **JWT-controle uitzetten voor deze functie.** Edge Functions › `bank-koppeling` › *Details* (of *Settings*): zet **Enforce JWT verification** (*Verify JWT*) uit en bewaar. De geplande taak is niemand die aangemeld is; de functie controleert zelf wie er vraagt (aangemelde eigenaar, of de geheime sleutel van de geplande taak).
+
+Aan of uit zetten: **Meer › Bankafschrift importeren**, vinkje *Automatisch importeren*. Daar staat ook wanneer het de laatste keer gebeurde en hoeveel er binnenkwam. Een rekening van de zaak? Importeer één keer met de hand in het boekje *Zaak*: de app onthoudt dat voor het automatisch importeren.
+
+Zonder dat je erbij bent, laat een bank maar 4 keer per dag ophalen toe. Drie keer automatisch blijft daaronder; met de hand ophalen telt niet mee, want dan ben je er zelf bij.
+
+Voor wie aan de code werkt: de functie gebruikt de regels uit `src/lib/bankauto.js` en `src/lib/bankimport.js`. Na een wijziging daar: `npm run bank-delen` (een test faalt als je het vergeet).
+
 #### Iemand anders laten koppelen
 
 Wie een eigen boekje heeft in jouw app, ziet nooit sleutels of codes: die stappen hierboven doe alleen jij, één keer. In de gratis modus (*Restricted*) moet jij elke nieuwe rekening wel één keer toelaten:
