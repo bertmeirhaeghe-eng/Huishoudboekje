@@ -149,6 +149,41 @@ alter table public.bank_links enable row level security;
 -- Bewust geen policies: rechtstreeks lezen of schrijven kan niet.
 revoke all on public.bank_links from anon, authenticated;
 
+-- Automatisch importeren, drie keer per dag (7u, 12u en 19u Belgische tijd).
+-- auto: aan of uit per gezin. books: welk boekje (gezin of zaak) bij welke rekening hoort.
+-- auto_last: wanneer het laatst automatisch gebeurde, hoeveel boekingen, en een eventuele fout.
+alter table public.bank_links add column if not exists auto boolean not null default true;
+alter table public.bank_links add column if not exists books jsonb not null default '{}'::jsonb;
+alter table public.bank_links add column if not exists auto_last jsonb;
+
+-- Een geheime sleutel, zodat alleen de geplande taak hieronder het automatisch importeren kan starten.
+-- Wordt één keer willekeurig gemaakt; niemand moet ze kennen of overtypen.
+create table if not exists public.bank_auto_sleutel (
+  id int primary key default 1 check (id = 1),
+  sleutel text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+);
+insert into public.bank_auto_sleutel (id) values (1) on conflict (id) do nothing;
+alter table public.bank_auto_sleutel enable row level security;
+revoke all on public.bank_auto_sleutel from anon, authenticated;
+
+-- De geplande taak (pg_cron + pg_net). pg_cron rekent in UTC: deze uren vallen in de winter én in de
+-- zomer op 7u, 12u en 19u Belgische tijd. De functie houdt zelf alleen het juiste uur over.
+-- Ander Supabase-project? Pas dan het adres van de functie hieronder aan.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+select cron.schedule(
+  'bank-automatisch-importeren',
+  '0 5,6,10,11,17,18 * * *',
+  $cron$
+  select net.http_post(
+    url := 'https://jzztsspjpdhafcjfsbig.supabase.co/functions/v1/bank-koppeling',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-auto-sleutel', (select sleutel from public.bank_auto_sleutel where id = 1)),
+    body := '{"action": "auto"}'::jsonb,
+    timeout_milliseconds := 120000
+  );
+  $cron$
+);
+
 -- ───────────── Thuis: boodschappen, voorraad, recepten, weekmenu (stap 4) ─────────────
 -- Dit deel is voor het hele gezin zichtbaar.
 

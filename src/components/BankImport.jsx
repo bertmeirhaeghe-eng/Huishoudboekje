@@ -119,7 +119,7 @@ export default function BankImport({ household, isOwner, onBack, onDone, bankRet
       if (file?.bank) {
         // Onthouden tot waar we zijn, en welk boekje bij deze rekening hoort.
         try { localStorage.setItem(BOOK_KEY + (file.bank.iban || file.bank.uid), book); } catch {}
-        try { await store.bank('saved', { account: file.bank.uid, date: todayISO() }); } catch { /* volgende keer gewoon wat meer overlap */ }
+        try { await store.bank('saved', { account: file.bank.uid, date: todayISO(), book }); } catch { /* volgende keer gewoon wat meer overlap */ }
       }
       onDone(n, chosen[0]?.date, closing ? { ...closing, book } : null);
     } catch (e) {
@@ -392,6 +392,11 @@ function BankLink({ bankReturn, onFetched }) {
     return null;
   }
 
+  async function setAuto(aan) {
+    setStatus((s) => ({ ...s, auto: aan }));
+    try { await store.bank('auto-instellen', { aan }); } catch (e) { setStatus((s) => ({ ...s, auto: !aan })); setError(e.message); }
+  }
+
   const left = status.valid_until ? daysLeft(status.valid_until) : null;
   const soon = expired || (left != null && left < 14);
 
@@ -500,6 +505,7 @@ function BankLink({ bankReturn, onFetched }) {
           <Icon name="download" /> {busy === 'ophalen' ? `Ophalen bij ${bankName}…` : busy === 'koppelen' ? 'Even geduld…' : 'Nieuwe verrichtingen ophalen'}
         </button>
       )}
+      {!expired && <AutoImport status={status} onChange={setAuto} />}
       {status.valid_until && (
         <span className={'small' + (soon ? '' : ' muted')}>
           {expired ? `De toestemming bij ${bankName} is verlopen. Vernieuw ze even, dat duurt een minuutje.` : soon ? `De toestemming loopt af op ${longDate(status.valid_until)}. Vernieuw ze even, dat duurt een minuutje.` : `Toestemming geldig tot ${longDate(status.valid_until)}.`}
@@ -523,6 +529,40 @@ function BankLink({ bankReturn, onFetched }) {
         )}
     </section>
   );
+}
+
+// Automatisch importeren: aan/uit, en wat er de laatste keer gebeurde.
+function AutoImport({ status, onChange }) {
+  if (status.auto === undefined) return null; // database nog niet bijgewerkt
+  const hours = autoHoursLabel(status.auto_hours);
+  const last = status.auto_last;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <label className="row" style={{ cursor: 'pointer', gap: 10 }}>
+        <input type="checkbox" checked={status.auto} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22 }} />
+        <span className="small"><b>Automatisch importeren</b> om {hours}</span>
+      </label>
+      {status.auto && <span className="tiny muted">Nieuwe verrichtingen komen vanzelf in het boekje, ook als de app dicht is. Wat er al staat, slaat de app over.</span>}
+      {status.auto && last?.at && (
+        <span className={'tiny' + (last.fout ? '' : ' muted')}>
+          {last.fout
+            ? `Laatste keer (${whenLabel(last.at)}) lukte het niet: ${last.fout}`
+            : `Laatste keer: ${whenLabel(last.at)}, ${last.n ? `${last.n} nieuwe ${last.n === 1 ? 'boeking' : 'boekingen'}` : 'niets nieuws'}.`}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function autoHoursLabel(hours = [7, 12, 19]) {
+  const h = (hours?.length ? hours : [7, 12, 19]).map((x) => `${x}u`);
+  return h.length > 1 ? `${h.slice(0, -1).join(', ')} en ${h[h.length - 1]}` : h[0];
+}
+
+function whenLabel(iso) {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+  return `${dayLabel(todayISO(d)).replace(/^(Vandaag|Gisteren)/, (m) => m.toLowerCase())} ${time}`;
 }
 
 // In de gratis modus van Enable Banking moet de beheerder elke rekening één keer toelaten.
