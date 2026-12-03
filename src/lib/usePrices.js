@@ -25,7 +25,8 @@ export function useShopStores(hid) {
 
 // ───────────── Prijzen ─────────────
 
-const CACHE = 'boekje-prijzen-v1';
+// v2: met de extra foto's (pics) erbij.
+const CACHE = 'boekje-prijzen-v2';
 function readCache(day, storesKey) {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) || 'null');

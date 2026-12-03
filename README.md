@@ -135,7 +135,7 @@ Alleen wie aangemeld is in het huishoudboekje kan de functie gebruiken; de sleut
 
 ### Prijzen en promo's bij de boodschappen (Prijsprofeet)
 
-Op de boodschappenlijst zie je bij elk product wat het vandaag kost in de winkels die je volgt, waar het het voordeligst is en welke promo's er lopen (met tot wanneer). Bovenaan staat in welke winkel de meeste producten het goedkoopst zijn, en je kan de lijst ook "per goedkoopste winkel" sorteren. De app zoekt er vanzelf een foto bij.
+Op de boodschappenlijst zie je bij elk product wat het vandaag kost in de winkels die je volgt, waar het het voordeligst is en welke promo's er lopen (met tot wanneer). Bovenaan staat in welke winkel de meeste producten het goedkoopst zijn, en je kan de lijst ook "per goedkoopste winkel" sorteren. De app zoekt er vanzelf een foto bij, ook als er in je winkels geen promo is: dan neemt ze een foto uit een andere winkel (of een oudere promo), en anders van [Open Food Facts](https://world.openfoodfacts.org).
 Tik op **€** naast een product om alle winkels te zien en een merk te kiezen: *om het even*, *huismerk* (het goedkoopste huismerk over de winkels heen) of een A-merk. Zet je één product op de lijst, dan vraagt de app meteen of je een bepaald merk wil.
 Welke winkels je volgt, kies je op de lijst zelf of onder **Meer › Winkels voor prijzen**. Dat geldt voor het hele gezin.
 
@@ -149,7 +149,8 @@ Eenmalig instellen (± 5 minuten):
 4. Plak `supabase/schema.sql` opnieuw in **SQL Editor** en klik op Run (voor het merk, de foto en de gevolgde winkels).
 
 Zonder sleutel werkt de functie ook, maar dan met een lagere limiet. Later Pro? Vervang gewoon de sleutel in Supabase; de app merkt het zelf.
-Wat naar Prijsprofeet gaat: enkel de naam (en het merk) van wat op de lijst staat en welke winkels je volgt. De app onthoudt de prijzen één dag op het toestel.
+Wat naar Prijsprofeet gaat: enkel de naam (en het merk) van wat op de lijst staat en welke winkels je volgt. Vindt de app nergens een foto, dan gaat enkel die naam ook naar Open Food Facts.
+Na deze aanpassing: plak `supabase/functions/prijzen/index.ts` opnieuw in de functie `prijzen` en klik op Deploy. De app onthoudt de prijzen één dag op het toestel.
 
 ### Bank automatisch koppelen (elke Belgische bank, gratis via Enable Banking)
 

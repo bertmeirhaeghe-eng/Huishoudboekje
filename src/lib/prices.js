@@ -162,17 +162,28 @@ export function pricesFor(item, raw, stores) {
   }
   perStore.sort((a, b) => (a === best ? -1 : b === best ? 1 : cheaper(a, b, false)));
 
-  // Een foto: liefst van het beste aanbod, anders van iets dat goed past.
+  // Een foto: liefst van het beste aanbod, anders van iets dat goed past,
+  // anders een foto die de functie elders vond (andere winkels, oude promo's of Open Food Facts).
   const pics = [best, ...perStore, ...offers.filter((o) => brandFits(o, brand)).sort((a, b) => b.rel - a.rel)].filter((o) => o?.image);
   return {
     perStore,
     best,
-    image: pics[0]?.image || null,
+    image: pics[0]?.image || otherPic(item, raw?.pics) || null,
     brands,
     hasHouse,
     promos: perStore.filter((o) => o.promo).length,
     shelf: Array.isArray(raw?.shelf),
   };
+}
+
+// Een foto uit de extra zoektocht: de best passende naam (en merk), anders gewoon de eerste.
+export function otherPic(item, pics) {
+  const list = (Array.isArray(pics) ? pics : [])
+    .map((r, i) => ({ i, image: toOffer(r, false).image, brand: r.brand || null, house: isHouse(r), rel: relevance(item.name, r.name, item.brand || null) }))
+    .filter((p) => p.image);
+  if (!list.length) return null;
+  const score = (p) => p.rel * 2 + (brandFits(p, item.brand || null) ? 1 : 0);
+  return [...list].sort((a, b) => score(b) - score(a) || a.i - b.i)[0].image;
 }
 
 // Waar ga je het best naartoe? Telt per winkel hoeveel producten daar het goedkoopst zijn.
@@ -194,6 +205,8 @@ export function searchFor(item) {
     q: (brand && !strip(name).includes(strip(brand)) ? `${brand} ${name}` : name).slice(0, 60),
     name: name.slice(0, 60),
     huismerk: item.brand === HUISMERK,
+    // Heeft het product al een foto, dan hoeft de functie er geen extra te zoeken.
+    foto: !item.image_url,
   };
 }
 

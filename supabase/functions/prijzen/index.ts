@@ -7,6 +7,8 @@
 // Zonder sleutel werkt het ook (enkel promo's), maar dan met een lagere limiet.
 // Alleen wie aangemeld is in het huishoudboekje mag deze functie gebruiken.
 // We bewaren hier niets: de app onthoudt de prijzen één dag op het toestel zelf.
+// Foto: vinden we in de gevolgde winkels niets met een foto (bv. geen promo), dan zoeken we er een
+// in alle winkels (ook oude promo's), en anders bij Open Food Facts (gratis, zonder sleutel).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
@@ -73,7 +75,47 @@ async function hasPro() {
   return pro;
 }
 
-type Ask = { key: string; q: string; name: string; huismerk: boolean };
+type Ask = { key: string; q: string; name: string; huismerk: boolean; foto: boolean };
+
+const PIC_FIELDS = ['retailer', 'name', 'brand', 'image_url'];
+const hasPic = (r: Record<string, unknown>) => typeof r?.image_url === 'string' && /^https:\/\//.test(r.image_url as string);
+
+// Enkel een foto: in alle winkels, eender welke promo (ook voorbije), anders bij Open Food Facts.
+// Een fout hier mag de prijzen nooit tegenhouden.
+async function findPics(a: Ask) {
+  const tries: Record<string, string | number | undefined>[] = [
+    { q: a.q, page_size: 20 },
+    { q: a.q, promotion_status: 'expired', page_size: 20 },
+  ];
+  for (const t of tries) {
+    try {
+      const d = await get('/search', t);
+      const pics = (d?.results || []).filter(hasPic).slice(0, 10).map((r: Record<string, unknown>) => pick(r, PIC_FIELDS));
+      if (pics.length) return pics;
+    } catch (e) {
+      if (e instanceof PpError && (e.status === 401 || e.status === 403 || e.status === 429)) break;
+    }
+  }
+  return await offPics(a.q);
+}
+
+async function offPics(q: string) {
+  try {
+    const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
+    for (const [k, v] of Object.entries({ search_terms: q, search_simple: '1', action: 'process', json: '1', page_size: '10',
+      countries_tags_en: 'belgium', fields: 'product_name,product_name_nl,brands,image_front_small_url,image_front_url' })) url.searchParams.set(k, v);
+    const res = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'Huishoudboekje/1.0' }, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return [];
+    const d = await res.json();
+    return (d?.products || []).map((p: Record<string, unknown>) => ({
+      name: String(p.product_name_nl || p.product_name || ''),
+      brand: String(p.brands || '').split(',')[0].trim() || undefined,
+      image_url: p.image_front_small_url || p.image_front_url,
+    })).filter((p: Record<string, unknown>) => p.name && hasPic(p)).slice(0, 10);
+  } catch {
+    return [];
+  }
+}
 
 async function lookup(a: Ask, stores: string[], pro: boolean) {
   const retailer = stores.join(',');
@@ -82,10 +124,13 @@ async function lookup(a: Ask, stores: string[], pro: boolean) {
       .then((d) => (d?.results || []).filter((r: { promotion_status?: string }) => !r.promotion_status || r.promotion_status === 'active')),
     pro ? get('/shelf-prices', { q: a.name, retailer, max_age_days: 14, page_size: 100 }).then((d) => d?.items || []) : Promise.resolve(null),
   ]);
-  return {
+  const out: Record<string, unknown> = {
     promos: promos.map((r: Record<string, unknown>) => pick(r, PROMO_FIELDS)),
     shelf: shelf ? shelf.map((r: Record<string, unknown>) => pick(r, SHELF_FIELDS)) : null,
   };
+  // Geen foto bij de gevolgde winkels? Dan elders een zoeken.
+  if (a.foto && !promos.some(hasPic) && !(shelf || []).some(hasPic)) out.pics = await findPics(a);
+  return out;
 }
 
 // Met een paar tegelijk, zodat het snel gaat maar de limiet niet overschrijdt.
@@ -122,7 +167,7 @@ Deno.serve(async (req) => {
       if (!stores.length) return json({ error: 'fout', reden: 'Kies eerst welke winkels je volgt.' }, 400);
       const items: Ask[] = (Array.isArray(body.items) ? body.items : []).slice(0, 40).map((x) => {
         const it = (x || {}) as Record<string, unknown>;
-        return { key: clean(it.key, 140), q: clean(it.q, 60), name: clean(it.name || it.q, 60), huismerk: it.huismerk === true };
+        return { key: clean(it.key, 140), q: clean(it.q, 60), name: clean(it.name || it.q, 60), huismerk: it.huismerk === true, foto: it.foto !== false };
       }).filter((a) => a.key && a.q.length >= 2);
       const pro = await hasPro();
       const results: Record<string, unknown> = {};
