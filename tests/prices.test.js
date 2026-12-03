@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestStores, brandFits, cleanStores, HUISMERK, isHouse, pricesFor, priceKey, promoLabel, relevance, searchFor, untilText } from '../src/lib/prices.js';
+import { bestStores, brandFits, cleanStores, HUISMERK, isHouse, otherPic, pricesFor, priceKey, promoLabel, relevance, searchFor, untilText } from '../src/lib/prices.js';
 
 const stores = ['colruyt', 'delhaize', 'aldi_be'];
 const raw = {
@@ -61,6 +61,22 @@ test('niets gevonden', () => {
   assert.equal(p.shelf, false);
 });
 
+test('foto van elders als er in de gevolgde winkels niets is', () => {
+  const pics = [
+    { retailer: 'jumbo_be', name: 'Wc-eend', image_url: 'https://img.example/eend.jpg' },
+    { retailer: 'lidl_be', name: 'Floralys wc-papier 3-laags', image_url: 'https://img.example/wc.jpg' },
+    { name: 'Wc-papier', image_url: 'http://onveilig.example/wc.jpg' },
+  ];
+  const p = pricesFor({ name: 'Wc-papier' }, { promos: [], shelf: null, pics }, stores);
+  assert.equal(p.best, null);
+  assert.equal(p.image, 'https://img.example/wc.jpg');
+  // Past niets, dan toch een foto: de eerste.
+  assert.equal(otherPic({ name: 'Picnicjes' }, pics), 'https://img.example/eend.jpg');
+  assert.equal(otherPic({ name: 'Picnicjes' }, []), null);
+  // Een foto van de gevolgde winkels gaat altijd voor.
+  assert.equal(pricesFor({ name: 'Melk' }, { ...raw, pics }, stores).image, 'https://img.example/inza.jpg');
+});
+
 test('waar het best naartoe', () => {
   const a = { best: { store: 'colruyt' } };
   const b = { best: { store: 'aldi_be' } };
@@ -68,7 +84,8 @@ test('waar het best naartoe', () => {
 });
 
 test('zoekvraag en cache-sleutel', () => {
-  assert.deepEqual(searchFor({ name: 'Melk', brand: 'Inza' }), { key: priceKey({ name: 'Melk', brand: 'Inza' }), q: 'Inza Melk', name: 'Melk', huismerk: false });
+  assert.deepEqual(searchFor({ name: 'Melk', brand: 'Inza' }), { key: priceKey({ name: 'Melk', brand: 'Inza' }), q: 'Inza Melk', name: 'Melk', huismerk: false, foto: true });
+  assert.equal(searchFor({ name: 'Melk', image_url: 'https://img.example/x.jpg' }).foto, false);
   assert.equal(searchFor({ name: 'Jupiler', brand: 'Jupiler' }).q, 'Jupiler');
   assert.equal(searchFor({ name: 'Melk', brand: HUISMERK }).huismerk, true);
   assert.notEqual(priceKey({ name: 'melk' }), priceKey({ name: 'melk', brand: 'Inza' }));
